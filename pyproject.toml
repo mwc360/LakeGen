@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lakegen"
+version = "0.1.0"
+authors = [
+    { name="Miles Cole" },
+]
+license = {file = "LICENSE"}
+description = "A Python library for generating datasets for benchmarking, demos, and exploration."
+readme = "README.md"
+requires-python = ">=3.8"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python",
+    "Intended Audience :: Developers",
+    "Topic :: System :: Benchmark",
+]
+dependencies = [
+    "fsspec>=2025.9.0",
+    "faker>=38.2.0"
+]
+
+[project.optional-dependencies]
+tpcds = ["duckdb==1.4.1", "pyarrow>=15.0.0"]
+tpch = ["tpchgen-cli>=2.0.1"]
+
+[project.urls]
+github = "https://github.com/mwc360/LakeGen"
+Issues = "https://github.com/mwc360/LakeGen/issues"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
