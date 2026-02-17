@@ -1,0 +1,238 @@
+// TPC-H Benchmark Schema
+// Transaction Processing Performance Council - Decision Support Benchmark
+// Generated: December 2025
+
+Project TPCH {
+  database_type: 'Relational/Data Lake'
+  Note: 'TPC-H benchmark schema for decision support and analytics workloads'
+}
+
+// ===== CORE ENTITIES =====
+
+Table customer {
+  c_custkey bigint [pk, not null, note: 'Customer identifier']
+  c_name varchar(25) [not null, note: 'Customer name']
+  c_address varchar(40) [not null, note: 'Customer address']
+  c_nationkey int [not null, note: 'Foreign key to nation table']
+  c_phone char(15) [not null, note: 'Customer phone number']
+  c_acctbal decimal(15,2) [not null, note: 'Account balance']
+  c_mktsegment char(10) [not null, note: 'Market segment (e.g., AUTOMOBILE, BUILDING)']
+  c_comment varchar(117) [not null, note: 'Customer comments']
+  
+  Indexes {
+    c_custkey [pk]
+    c_nationkey
+    c_mktsegment
+  }
+  
+  Note: 'Customer master data with account and market segment information'
+}
+
+Table orders {
+  o_orderkey bigint [pk, not null, note: 'Order identifier']
+  o_custkey bigint [not null, note: 'Foreign key to customer table']
+  o_orderstatus char(1) [not null, note: 'Order status: F=Finished, O=Open, P=Partial']
+  o_totalprice decimal(15,2) [not null, note: 'Total order price']
+  o_orderdate date [not null, note: 'Order date']
+  o_orderpriority char(15) [not null, note: 'Order priority level']
+  o_clerk char(15) [not null, note: 'Clerk who processed the order']
+  o_shippriority integer [not null, note: 'Shipping priority']
+  o_comment varchar(79) [not null, note: 'Order comments']
+  
+  Indexes {
+    o_orderkey [pk]
+    o_custkey
+    o_orderdate
+    o_orderstatus
+  }
+  
+  Note: 'Order header information'
+}
+
+Table lineitem {
+  l_orderkey bigint [not null, note: 'Foreign key to orders table']
+  l_partkey bigint [not null, note: 'Foreign key to part table']
+  l_suppkey bigint [not null, note: 'Foreign key to supplier table']
+  l_linenumber bigint [not null, note: 'Line item sequence number']
+  l_quantity decimal(15,2) [not null, note: 'Quantity ordered']
+  l_extendedprice decimal(15,2) [not null, note: 'Extended price (quantity × unit price)']
+  l_discount decimal(15,2) [not null, note: 'Discount percentage']
+  l_tax decimal(15,2) [not null, note: 'Tax rate']
+  l_returnflag char(1) [not null, note: 'Return flag: R=Returned, A=Accepted, N=None']
+  l_linestatus char(1) [not null, note: 'Line status: O=Open, F=Finished']
+  l_shipdate date [not null, note: 'Ship date']
+  l_commitdate date [not null, note: 'Commit date']
+  l_receiptdate date [not null, note: 'Receipt date']
+  l_shipinstruct char(25) [not null, note: 'Shipping instructions']
+  l_shipmode char(10) [not null, note: 'Shipping mode (e.g., AIR, TRUCK, MAIL)']
+  l_comment varchar(44) [not null, note: 'Line item comments']
+  
+  Indexes {
+    (l_orderkey, l_linenumber) [pk]
+    l_orderkey
+    l_partkey
+    l_suppkey
+    l_shipdate
+  }
+  
+  Note: 'Order line items - contains detailed product, pricing, and shipping information'
+}
+
+Table part {
+  p_partkey bigint [pk, not null, note: 'Part identifier']
+  p_name varchar(55) [not null, note: 'Part name']
+  p_mfgr char(25) [not null, note: 'Manufacturer']
+  p_brand char(10) [not null, note: 'Brand']
+  p_type varchar(25) [not null, note: 'Part type']
+  p_size integer [not null, note: 'Part size']
+  p_container char(10) [not null, note: 'Container type']
+  p_retailprice decimal(15,2) [not null, note: 'Retail price']
+  p_comment varchar(23) [not null, note: 'Part comments']
+  
+  Indexes {
+    p_partkey [pk]
+    p_brand
+    p_type
+    p_size
+  }
+  
+  Note: 'Part catalog with manufacturer and pricing information'
+}
+
+Table supplier {
+  s_suppkey bigint [pk, not null, note: 'Supplier identifier']
+  s_name char(25) [not null, note: 'Supplier name']
+  s_address varchar(40) [not null, note: 'Supplier address']
+  s_nationkey integer [not null, note: 'Foreign key to nation table']
+  s_phone char(15) [not null, note: 'Supplier phone number']
+  s_acctbal decimal(15,2) [not null, note: 'Account balance']
+  s_comment varchar(101) [not null, note: 'Supplier comments']
+  
+  Indexes {
+    s_suppkey [pk]
+    s_nationkey
+  }
+  
+  Note: 'Supplier master data with contact and account information'
+}
+
+Table partsupp {
+  ps_partkey bigint [not null, note: 'Foreign key to part table']
+  ps_suppkey bigint [not null, note: 'Foreign key to supplier table']
+  ps_availqty integer [not null, note: 'Available quantity']
+  ps_supplycost decimal(15,2) [not null, note: 'Supply cost']
+  ps_comment varchar(199) [not null, note: 'Part supplier comments']
+  
+  Indexes {
+    (ps_partkey, ps_suppkey) [pk]
+    ps_partkey
+    ps_suppkey
+  }
+  
+  Note: 'Part-supplier relationship table with availability and cost information'
+}
+
+// ===== REFERENCE DATA =====
+
+Table nation {
+  n_nationkey integer [pk, not null, note: 'Nation identifier']
+  n_name char(25) [not null, note: 'Nation name']
+  n_regionkey integer [not null, note: 'Foreign key to region table']
+  n_comment varchar(152) [not null, note: 'Nation comments']
+  
+  Indexes {
+    n_nationkey [pk]
+    n_regionkey
+    n_name
+  }
+  
+  Note: 'Nation reference data - 25 nations total'
+}
+
+Table region {
+  r_regionkey integer [pk, not null, note: 'Region identifier']
+  r_name char(25) [not null, note: 'Region name (e.g., AFRICA, AMERICA, ASIA, EUROPE, MIDDLE EAST)']
+  r_comment varchar(152) [not null, note: 'Region comments']
+  
+  Indexes {
+    r_regionkey [pk]
+    r_name
+  }
+  
+  Note: 'Region reference data - 5 regions total'
+}
+
+// ===== RELATIONSHIPS =====
+
+// Customer relationships
+Ref: nation.n_nationkey < customer.c_nationkey
+Ref: customer.c_custkey < orders.o_custkey
+
+// Order relationships
+Ref: orders.o_orderkey < lineitem.l_orderkey
+
+// Part relationships
+Ref: part.p_partkey < lineitem.l_partkey
+Ref: part.p_partkey < partsupp.ps_partkey
+
+// Supplier relationships
+Ref: supplier.s_suppkey < lineitem.l_suppkey
+Ref: supplier.s_suppkey < partsupp.ps_suppkey
+Ref: nation.n_nationkey < supplier.s_nationkey
+
+// Region relationships
+Ref: region.r_regionkey < nation.n_regionkey
+
+// ===== NOTES =====
+
+Note TPCHSchema {
+  '''
+  # TPC-H Benchmark Schema
+  
+  ## Overview
+  The TPC-H benchmark is a decision support benchmark designed to evaluate the 
+  performance of database systems for business intelligence and analytics workloads.
+  
+  ## Schema Description
+  The schema consists of 8 tables representing a wholesale supplier business:
+  
+  ### Fact Tables
+  - **lineitem**: Order line items (largest table) - grain at order line level
+  - **orders**: Order headers
+  
+  ### Dimension Tables
+  - **customer**: Customer information
+  - **part**: Parts catalog
+  - **supplier**: Supplier information
+  - **partsupp**: Part-supplier relationships (bridge table)
+  - **nation**: Nation reference data (25 rows)
+  - **region**: Region reference data (5 rows)
+  
+  ## Key Relationships
+  1. **Customer → Orders → LineItem**: Order hierarchy
+  2. **Part ← PartSupp → Supplier**: Part sourcing information
+  3. **Region → Nation → Customer/Supplier**: Geographic hierarchy
+  
+  ## Typical Scale Factors
+  - SF1 (1GB): ~6M rows in lineitem, ~1.5M in orders
+  - SF10 (10GB): ~60M rows in lineitem, ~15M in orders
+  - SF100 (100GB): ~600M rows in lineitem, ~150M in orders
+  - SF1000 (1TB): ~6B rows in lineitem, ~1.5B in orders
+  
+  ## Benchmark Queries
+  The TPC-H benchmark includes 22 complex analytical queries testing:
+  - Aggregations and grouping
+  - Multi-table joins
+  - Subqueries and CTEs
+  - Window functions
+  - Date range filtering
+  - Complex business logic
+  
+  ## Use Cases
+  - Performance testing and benchmarking
+  - Query optimizer evaluation
+  - Storage engine testing
+  - Distributed query processing evaluation
+  - Data warehouse and lakehouse performance comparison
+  '''
+}

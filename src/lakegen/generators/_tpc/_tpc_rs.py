@@ -6,7 +6,7 @@ import subprocess
 import threading
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from lakegen.utils.path_utils import to_unix_path
+from lakegen.utils.utils import to_unix_path
 from urllib.parse import urlparse
 
 class _TPCrsGen:

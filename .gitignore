@@ -5,12 +5,24 @@ __pycache__/
 *.pyd
 *.so
 
+# dbdiagram files (auto created when viewing .dbml files)
+*.dbdiagram
+
 # Virtual environment
 .venv/
 env/
 venv/
 ENV/
 .build/
+
+# uv
+.python-version
+uv.lock
+
+# Developement files
+dev/
+
+dist/
 
 # Distribution / packaging
 *.egg-info/

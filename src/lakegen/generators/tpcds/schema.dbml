@@ -1,0 +1,844 @@
+// TPC-DS Benchmark Schema
+// Transaction Processing Performance Council - Decision Support Benchmark
+// Generated: December 2025
+
+Project TPCDS {
+  database_type: 'Relational/Data Lake'
+  Note: 'TPC-DS benchmark schema for decision support and analytics workloads - retail scenario'
+}
+
+// ===== FACT TABLES =====
+
+Table store_sales {
+  ss_sold_date_sk integer [note: 'Foreign key to date_dim']
+  ss_sold_time_sk integer [note: 'Foreign key to time_dim']
+  ss_item_sk integer [not null, note: 'Foreign key to item']
+  ss_customer_sk integer [note: 'Foreign key to customer']
+  ss_cdemo_sk integer [note: 'Foreign key to customer_demographics']
+  ss_hdemo_sk integer [note: 'Foreign key to household_demographics']
+  ss_addr_sk integer [note: 'Foreign key to customer_address']
+  ss_store_sk integer [note: 'Foreign key to store']
+  ss_promo_sk integer [note: 'Foreign key to promotion']
+  ss_ticket_number bigint [not null, note: 'Transaction identifier']
+  ss_quantity integer [note: 'Quantity sold']
+  ss_wholesale_cost decimal(7,2) [note: 'Wholesale cost']
+  ss_list_price decimal(7,2) [note: 'List price']
+  ss_sales_price decimal(7,2) [note: 'Actual sales price']
+  ss_ext_discount_amt decimal(7,2) [note: 'Extended discount amount']
+  ss_ext_sales_price decimal(7,2) [note: 'Extended sales price']
+  ss_ext_wholesale_cost decimal(7,2) [note: 'Extended wholesale cost']
+  ss_ext_list_price decimal(7,2) [note: 'Extended list price']
+  ss_ext_tax decimal(7,2) [note: 'Extended tax']
+  ss_coupon_amt decimal(7,2) [note: 'Coupon amount']
+  ss_net_paid decimal(7,2) [note: 'Net paid']
+  ss_net_paid_inc_tax decimal(7,2) [note: 'Net paid including tax']
+  ss_net_profit decimal(7,2) [note: 'Net profit']
+  
+  Indexes {
+    (ss_item_sk, ss_ticket_number) [pk]
+    ss_sold_date_sk
+    ss_customer_sk
+    ss_store_sk
+  }
+  
+  Note: 'Store sales fact table - largest table in schema'
+}
+
+Table catalog_sales {
+  cs_sold_date_sk integer [note: 'Foreign key to date_dim']
+  cs_sold_time_sk integer [note: 'Foreign key to time_dim']
+  cs_ship_date_sk integer [note: 'Foreign key to date_dim']
+  cs_bill_customer_sk integer [note: 'Billing customer foreign key']
+  cs_bill_cdemo_sk integer [note: 'Billing customer demographics FK']
+  cs_bill_hdemo_sk integer [note: 'Billing household demographics FK']
+  cs_bill_addr_sk integer [note: 'Billing address FK']
+  cs_ship_customer_sk integer [note: 'Shipping customer FK']
+  cs_ship_cdemo_sk integer [note: 'Shipping customer demographics FK']
+  cs_ship_hdemo_sk integer [note: 'Shipping household demographics FK']
+  cs_ship_addr_sk integer [note: 'Shipping address FK']
+  cs_call_center_sk integer [note: 'Foreign key to call_center']
+  cs_catalog_page_sk integer [note: 'Foreign key to catalog_page']
+  cs_ship_mode_sk integer [note: 'Foreign key to ship_mode']
+  cs_warehouse_sk integer [note: 'Foreign key to warehouse']
+  cs_item_sk integer [not null, note: 'Foreign key to item']
+  cs_promo_sk integer [note: 'Foreign key to promotion']
+  cs_order_number bigint [not null, note: 'Order identifier']
+  cs_quantity integer [note: 'Quantity ordered']
+  cs_wholesale_cost decimal(7,2)
+  cs_list_price decimal(7,2)
+  cs_sales_price decimal(7,2)
+  cs_ext_discount_amt decimal(7,2)
+  cs_ext_sales_price decimal(7,2)
+  cs_ext_wholesale_cost decimal(7,2)
+  cs_ext_list_price decimal(7,2)
+  cs_ext_tax decimal(7,2)
+  cs_coupon_amt decimal(7,2)
+  cs_ext_ship_cost decimal(7,2)
+  cs_net_paid decimal(7,2)
+  cs_net_paid_inc_tax decimal(7,2)
+  cs_net_paid_inc_ship decimal(7,2)
+  cs_net_paid_inc_ship_tax decimal(7,2)
+  cs_net_profit decimal(7,2)
+  
+  Indexes {
+    (cs_item_sk, cs_order_number) [pk]
+    cs_sold_date_sk
+    cs_bill_customer_sk
+    cs_ship_customer_sk
+  }
+  
+  Note: 'Catalog sales fact table'
+}
+
+Table web_sales {
+  ws_sold_date_sk integer [note: 'Foreign key to date_dim']
+  ws_sold_time_sk integer [note: 'Foreign key to time_dim']
+  ws_ship_date_sk integer [note: 'Foreign key to date_dim']
+  ws_item_sk integer [not null, note: 'Foreign key to item']
+  ws_bill_customer_sk integer
+  ws_bill_cdemo_sk integer
+  ws_bill_hdemo_sk integer
+  ws_bill_addr_sk integer
+  ws_ship_customer_sk integer
+  ws_ship_cdemo_sk integer
+  ws_ship_hdemo_sk integer
+  ws_ship_addr_sk integer
+  ws_web_page_sk integer [note: 'Foreign key to web_page']
+  ws_web_site_sk integer [note: 'Foreign key to web_site']
+  ws_ship_mode_sk integer [note: 'Foreign key to ship_mode']
+  ws_warehouse_sk integer [note: 'Foreign key to warehouse']
+  ws_promo_sk integer [note: 'Foreign key to promotion']
+  ws_order_number bigint [not null, note: 'Order identifier']
+  ws_quantity integer
+  ws_wholesale_cost decimal(7,2)
+  ws_list_price decimal(7,2)
+  ws_sales_price decimal(7,2)
+  ws_ext_discount_amt decimal(7,2)
+  ws_ext_sales_price decimal(7,2)
+  ws_ext_wholesale_cost decimal(7,2)
+  ws_ext_list_price decimal(7,2)
+  ws_ext_tax decimal(7,2)
+  ws_coupon_amt decimal(7,2)
+  ws_ext_ship_cost decimal(7,2)
+  ws_net_paid decimal(7,2)
+  ws_net_paid_inc_tax decimal(7,2)
+  ws_net_paid_inc_ship decimal(7,2)
+  ws_net_paid_inc_ship_tax decimal(7,2)
+  ws_net_profit decimal(7,2)
+  
+  Indexes {
+    (ws_item_sk, ws_order_number) [pk]
+    ws_sold_date_sk
+    ws_bill_customer_sk
+    ws_web_site_sk
+  }
+  
+  Note: 'Web sales fact table'
+}
+
+Table store_returns {
+  sr_returned_date_sk integer [note: 'Foreign key to date_dim']
+  sr_return_time_sk integer [note: 'Foreign key to time_dim']
+  sr_item_sk integer [not null, note: 'Foreign key to item']
+  sr_customer_sk integer [note: 'Foreign key to customer']
+  sr_cdemo_sk integer
+  sr_hdemo_sk integer
+  sr_addr_sk integer
+  sr_store_sk integer [note: 'Foreign key to store']
+  sr_reason_sk integer [note: 'Foreign key to reason']
+  sr_ticket_number bigint [not null, note: 'Original ticket number']
+  sr_return_quantity integer
+  sr_return_amt decimal(7,2)
+  sr_return_tax decimal(7,2)
+  sr_return_amt_inc_tax decimal(7,2)
+  sr_fee decimal(7,2)
+  sr_return_ship_cost decimal(7,2)
+  sr_refunded_cash decimal(7,2)
+  sr_reversed_charge decimal(7,2)
+  sr_store_credit decimal(7,2)
+  sr_net_loss decimal(7,2)
+  
+  Indexes {
+    (sr_item_sk, sr_ticket_number) [pk]
+    sr_returned_date_sk
+    sr_customer_sk
+    sr_store_sk
+  }
+  
+  Note: 'Store returns fact table'
+}
+
+Table catalog_returns {
+  cr_returned_date_sk integer
+  cr_returned_time_sk integer
+  cr_item_sk integer [not null]
+  cr_refunded_customer_sk integer
+  cr_refunded_cdemo_sk integer
+  cr_refunded_hdemo_sk integer
+  cr_refunded_addr_sk integer
+  cr_returning_customer_sk integer
+  cr_returning_cdemo_sk integer
+  cr_returning_hdemo_sk integer
+  cr_returning_addr_sk integer
+  cr_call_center_sk integer
+  cr_catalog_page_sk integer
+  cr_ship_mode_sk integer
+  cr_warehouse_sk integer
+  cr_reason_sk integer
+  cr_order_number bigint [not null]
+  cr_return_quantity integer
+  cr_return_amount decimal(7,2)
+  cr_return_tax decimal(7,2)
+  cr_return_amt_inc_tax decimal(7,2)
+  cr_fee decimal(7,2)
+  cr_return_ship_cost decimal(7,2)
+  cr_refunded_cash decimal(7,2)
+  cr_reversed_charge decimal(7,2)
+  cr_store_credit decimal(7,2)
+  cr_net_loss decimal(7,2)
+  
+  Indexes {
+    (cr_item_sk, cr_order_number) [pk]
+    cr_returned_date_sk
+    cr_returning_customer_sk
+  }
+  
+  Note: 'Catalog returns fact table'
+}
+
+Table web_returns {
+  wr_returned_date_sk integer
+  wr_returned_time_sk integer
+  wr_item_sk integer [not null]
+  wr_refunded_customer_sk integer
+  wr_refunded_cdemo_sk integer
+  wr_refunded_hdemo_sk integer
+  wr_refunded_addr_sk integer
+  wr_returning_customer_sk integer
+  wr_returning_cdemo_sk integer
+  wr_returning_hdemo_sk integer
+  wr_returning_addr_sk integer
+  wr_web_page_sk integer
+  wr_reason_sk integer
+  wr_order_number bigint [not null]
+  wr_return_quantity integer
+  wr_return_amt decimal(7,2)
+  wr_return_tax decimal(7,2)
+  wr_return_amt_inc_tax decimal(7,2)
+  wr_fee decimal(7,2)
+  wr_return_ship_cost decimal(7,2)
+  wr_refunded_cash decimal(7,2)
+  wr_reversed_charge decimal(7,2)
+  wr_account_credit decimal(7,2)
+  wr_net_loss decimal(7,2)
+  
+  Indexes {
+    (wr_item_sk, wr_order_number) [pk]
+    wr_returned_date_sk
+    wr_returning_customer_sk
+  }
+  
+  Note: 'Web returns fact table'
+}
+
+Table inventory {
+  inv_date_sk integer [not null, note: 'Foreign key to date_dim']
+  inv_item_sk integer [not null, note: 'Foreign key to item']
+  inv_warehouse_sk integer [not null, note: 'Foreign key to warehouse']
+  inv_quantity_on_hand integer [note: 'Current inventory quantity']
+  
+  Indexes {
+    (inv_date_sk, inv_item_sk, inv_warehouse_sk) [pk]
+    inv_item_sk
+    inv_warehouse_sk
+  }
+  
+  Note: 'Inventory levels fact table'
+}
+
+// ===== DIMENSION TABLES =====
+
+Table customer {
+  c_customer_sk integer [pk, not null, note: 'Customer surrogate key']
+  c_customer_id char(16) [not null, note: 'Customer business key']
+  c_current_cdemo_sk integer [note: 'Current demographics FK']
+  c_current_hdemo_sk integer [note: 'Current household demographics FK']
+  c_current_addr_sk integer [note: 'Current address FK']
+  c_first_shipto_date_sk integer [note: 'First ship-to date FK']
+  c_first_sales_date_sk integer [note: 'First sales date FK']
+  c_salutation char(10)
+  c_first_name char(20)
+  c_last_name char(30)
+  c_preferred_cust_flag char(1) [note: 'Y/N preferred customer']
+  c_birth_day integer
+  c_birth_month integer
+  c_birth_year integer
+  c_birth_country varchar(20)
+  c_login char(13)
+  c_email_address char(50)
+  c_last_review_date_sk integer
+  
+  Indexes {
+    c_customer_sk [pk]
+    c_customer_id [unique]
+    c_current_addr_sk
+  }
+  
+  Note: 'Customer dimension with demographic and contact information'
+}
+
+Table customer_address {
+  ca_address_sk integer [pk, not null, note: 'Address surrogate key']
+  ca_address_id char(16) [not null, note: 'Address business key']
+  ca_street_number char(10)
+  ca_street_name varchar(60)
+  ca_street_type char(15)
+  ca_suite_number char(10)
+  ca_city varchar(60)
+  ca_county varchar(30)
+  ca_state char(2)
+  ca_zip char(10)
+  ca_country varchar(20)
+  ca_gmt_offset decimal(5,2)
+  ca_location_type char(20) [note: 'e.g., apartment, condo, single family']
+  
+  Indexes {
+    ca_address_sk [pk]
+    ca_address_id [unique]
+    ca_state
+    ca_city
+  }
+  
+  Note: 'Customer address dimension'
+}
+
+Table customer_demographics {
+  cd_demo_sk integer [pk, not null, note: 'Demographics surrogate key']
+  cd_gender char(1) [note: 'M/F']
+  cd_marital_status char(1) [note: 'M/S/W/D/U']
+  cd_education_status char(20)
+  cd_purchase_estimate integer [note: 'Estimated annual purchases']
+  cd_credit_rating char(10)
+  cd_dep_count integer [note: 'Number of dependents']
+  cd_dep_employed_count integer [note: 'Number of employed dependents']
+  cd_dep_college_count integer [note: 'Number of dependents in college']
+  
+  Indexes {
+    cd_demo_sk [pk]
+    cd_gender
+    cd_marital_status
+  }
+  
+  Note: 'Customer demographics dimension'
+}
+
+Table household_demographics {
+  hd_demo_sk integer [pk, not null, note: 'Household demographics surrogate key']
+  hd_income_band_sk integer [note: 'Foreign key to income_band']
+  hd_buy_potential char(15) [note: 'Buying potential category']
+  hd_dep_count integer [note: 'Number of dependents']
+  hd_vehicle_count integer [note: 'Number of vehicles']
+  
+  Indexes {
+    hd_demo_sk [pk]
+    hd_income_band_sk
+  }
+  
+  Note: 'Household demographics dimension'
+}
+
+Table income_band {
+  ib_income_band_sk integer [pk, not null, note: 'Income band surrogate key']
+  ib_lower_bound integer [note: 'Lower income bound']
+  ib_upper_bound integer [note: 'Upper income bound']
+  
+  Indexes {
+    ib_income_band_sk [pk]
+  }
+  
+  Note: 'Income band ranges dimension'
+}
+
+Table item {
+  i_item_sk integer [pk, not null, note: 'Item surrogate key']
+  i_item_id char(16) [not null, note: 'Item business key']
+  i_rec_start_date date [note: 'Record validity start date (SCD Type 2)']
+  i_rec_end_date date [note: 'Record validity end date (SCD Type 2)']
+  i_item_desc varchar(200)
+  i_current_price decimal(7,2)
+  i_wholesale_cost decimal(7,2)
+  i_brand_id integer
+  i_brand char(50)
+  i_class_id integer
+  i_class char(50)
+  i_category_id integer
+  i_category char(50)
+  i_manufact_id integer
+  i_manufact char(50)
+  i_size char(20)
+  i_formulation char(20)
+  i_color char(20)
+  i_units char(10)
+  i_container char(10)
+  i_manager_id integer
+  i_product_name char(50)
+  
+  Indexes {
+    i_item_sk [pk]
+    i_item_id
+    i_category
+    i_brand
+  }
+  
+  Note: 'Item/product dimension with Slowly Changing Dimension (SCD) Type 2 support'
+}
+
+Table store {
+  s_store_sk integer [pk, not null, note: 'Store surrogate key']
+  s_store_id char(16) [not null, note: 'Store business key']
+  s_rec_start_date date
+  s_rec_end_date date
+  s_closed_date_sk integer
+  s_store_name varchar(50)
+  s_number_employees integer
+  s_floor_space integer
+  s_hours char(20)
+  s_manager varchar(40)
+  s_market_id integer
+  s_geography_class varchar(100)
+  s_market_desc varchar(100)
+  s_market_manager varchar(40)
+  s_division_id integer
+  s_division_name varchar(50)
+  s_company_id integer
+  s_company_name varchar(50)
+  s_street_number varchar(10)
+  s_street_name varchar(60)
+  s_street_type char(15)
+  s_suite_number char(10)
+  s_city varchar(60)
+  s_county varchar(30)
+  s_state char(2)
+  s_zip char(10)
+  s_country varchar(20)
+  s_gmt_offset decimal(5,2)
+  s_tax_percentage decimal(5,2)
+  
+  Indexes {
+    s_store_sk [pk]
+    s_store_id [unique]
+    s_state
+    s_market_id
+  }
+  
+  Note: 'Store dimension with location and organizational hierarchy'
+}
+
+Table date_dim {
+  d_date_sk integer [pk, not null, note: 'Date surrogate key']
+  d_date_id char(16) [not null, note: 'Date business key']
+  d_date date [not null, note: 'Actual date']
+  d_month_seq integer [note: 'Sequential month number']
+  d_week_seq integer [note: 'Sequential week number']
+  d_quarter_seq integer [note: 'Sequential quarter number']
+  d_year integer
+  d_dow integer [note: 'Day of week (0-6)']
+  d_moy integer [note: 'Month of year (1-12)']
+  d_dom integer [note: 'Day of month']
+  d_qoy integer [note: 'Quarter of year (1-4)']
+  d_fy_year integer [note: 'Fiscal year']
+  d_fy_quarter_seq integer [note: 'Fiscal quarter sequence']
+  d_fy_week_seq integer [note: 'Fiscal week sequence']
+  d_day_name char(9) [note: 'Monday, Tuesday, etc.']
+  d_quarter_name char(6) [note: 'Q1, Q2, Q3, Q4']
+  d_holiday char(1) [note: 'Y/N holiday flag']
+  d_weekend char(1) [note: 'Y/N weekend flag']
+  d_following_holiday char(1) [note: 'Y/N day after holiday flag']
+  d_first_dom integer [note: 'First day of month']
+  d_last_dom integer [note: 'Last day of month']
+  d_same_day_ly integer [note: 'Same day last year SK']
+  d_same_day_lq integer [note: 'Same day last quarter SK']
+  d_current_day char(1) [note: 'Y/N current day flag']
+  d_current_week char(1) [note: 'Y/N current week flag']
+  d_current_month char(1) [note: 'Y/N current month flag']
+  d_current_quarter char(1) [note: 'Y/N current quarter flag']
+  d_current_year char(1) [note: 'Y/N current year flag']
+  
+  Indexes {
+    d_date_sk [pk]
+    d_date [unique]
+    d_year
+    d_quarter_seq
+  }
+  
+  Note: 'Date dimension with extensive calendar attributes for time-based analysis'
+}
+
+Table time_dim {
+  t_time_sk integer [pk, not null, note: 'Time surrogate key']
+  t_time_id char(16) [not null, note: 'Time business key']
+  t_time integer [not null, note: 'Time in seconds since midnight']
+  t_hour integer [note: 'Hour (0-23)']
+  t_minute integer [note: 'Minute (0-59)']
+  t_second integer [note: 'Second (0-59)']
+  t_am_pm char(2) [note: 'AM/PM']
+  t_shift char(20) [note: 'Shift identifier']
+  t_sub_shift char(20) [note: 'Sub-shift identifier']
+  t_meal_time char(20) [note: 'Meal time indicator']
+  
+  Indexes {
+    t_time_sk [pk]
+    t_hour
+    t_shift
+  }
+  
+  Note: 'Time of day dimension'
+}
+
+Table warehouse {
+  w_warehouse_sk integer [pk, not null, note: 'Warehouse surrogate key']
+  w_warehouse_id char(16) [not null, note: 'Warehouse business key']
+  w_warehouse_name varchar(20)
+  w_warehouse_sq_ft integer [note: 'Square footage']
+  w_street_number char(10)
+  w_street_name varchar(60)
+  w_street_type char(15)
+  w_suite_number char(10)
+  w_city varchar(60)
+  w_county varchar(30)
+  w_state char(2)
+  w_zip char(10)
+  w_country varchar(20)
+  w_gmt_offset decimal(5,2)
+  
+  Indexes {
+    w_warehouse_sk [pk]
+    w_warehouse_id [unique]
+    w_state
+  }
+  
+  Note: 'Warehouse/distribution center dimension'
+}
+
+Table ship_mode {
+  sm_ship_mode_sk integer [pk, not null, note: 'Ship mode surrogate key']
+  sm_ship_mode_id char(16) [not null, note: 'Ship mode business key']
+  sm_type char(30) [note: 'Shipping type']
+  sm_code char(10) [note: 'Shipping code']
+  sm_carrier char(20) [note: 'Carrier name']
+  sm_contract char(20) [note: 'Contract identifier']
+  
+  Indexes {
+    sm_ship_mode_sk [pk]
+    sm_ship_mode_id [unique]
+  }
+  
+  Note: 'Shipping method dimension'
+}
+
+Table reason {
+  r_reason_sk integer [pk, not null, note: 'Reason surrogate key']
+  r_reason_id char(16) [not null, note: 'Reason business key']
+  r_reason_desc char(100) [note: 'Return reason description']
+  
+  Indexes {
+    r_reason_sk [pk]
+    r_reason_id [unique]
+  }
+  
+  Note: 'Return reason dimension'
+}
+
+Table promotion {
+  p_promo_sk integer [pk, not null, note: 'Promotion surrogate key']
+  p_promo_id char(16) [not null, note: 'Promotion business key']
+  p_start_date_sk integer [note: 'Promotion start date FK']
+  p_end_date_sk integer [note: 'Promotion end date FK']
+  p_item_sk integer [note: 'Promoted item FK']
+  p_cost decimal(15,2) [note: 'Promotion cost']
+  p_response_target integer [note: 'Target response rate']
+  p_promo_name char(50)
+  p_channel_dmail char(1) [note: 'Y/N direct mail channel']
+  p_channel_email char(1) [note: 'Y/N email channel']
+  p_channel_catalog char(1) [note: 'Y/N catalog channel']
+  p_channel_tv char(1) [note: 'Y/N TV channel']
+  p_channel_radio char(1) [note: 'Y/N radio channel']
+  p_channel_press char(1) [note: 'Y/N press channel']
+  p_channel_event char(1) [note: 'Y/N event channel']
+  p_channel_demo char(1) [note: 'Y/N demo channel']
+  p_channel_details varchar(100)
+  p_purpose char(15) [note: 'Promotion purpose']
+  p_discount_active char(1) [note: 'Y/N discount active']
+  
+  Indexes {
+    p_promo_sk [pk]
+    p_promo_id [unique]
+    p_start_date_sk
+  }
+  
+  Note: 'Promotion dimension with multi-channel marketing support'
+}
+
+Table catalog_page {
+  cp_catalog_page_sk integer [pk, not null, note: 'Catalog page surrogate key']
+  cp_catalog_page_id char(16) [not null, note: 'Catalog page business key']
+  cp_start_date_sk integer [note: 'Validity start date FK']
+  cp_end_date_sk integer [note: 'Validity end date FK']
+  cp_department varchar(50)
+  cp_catalog_number integer
+  cp_catalog_page_number integer
+  cp_description varchar(100)
+  cp_type varchar(100)
+  
+  Indexes {
+    cp_catalog_page_sk [pk]
+    cp_catalog_page_id [unique]
+    cp_department
+  }
+  
+  Note: 'Catalog page dimension'
+}
+
+Table web_site {
+  web_site_sk integer [pk, not null, note: 'Web site surrogate key']
+  web_site_id char(16) [not null, note: 'Web site business key']
+  web_rec_start_date date
+  web_rec_end_date date
+  web_name varchar(50)
+  web_open_date_sk integer
+  web_close_date_sk integer
+  web_class varchar(50)
+  web_manager varchar(40)
+  web_mkt_id integer
+  web_mkt_class varchar(50)
+  web_mkt_desc varchar(100)
+  web_market_manager varchar(40)
+  web_company_id integer
+  web_company_name char(50)
+  web_street_number char(10)
+  web_street_name varchar(60)
+  web_street_type char(15)
+  web_suite_number char(10)
+  web_city varchar(60)
+  web_county varchar(30)
+  web_state char(2)
+  web_zip char(10)
+  web_country varchar(20)
+  web_gmt_offset decimal(5,2)
+  web_tax_percentage decimal(5,2)
+  
+  Indexes {
+    web_site_sk [pk]
+    web_site_id [unique]
+  }
+  
+  Note: 'Web site dimension with location and organizational information'
+}
+
+Table web_page {
+  wp_web_page_sk integer [pk, not null, note: 'Web page surrogate key']
+  wp_web_page_id char(16) [not null, note: 'Web page business key']
+  wp_rec_start_date date
+  wp_rec_end_date date
+  wp_creation_date_sk integer
+  wp_access_date_sk integer
+  wp_autogen_flag char(1) [note: 'Y/N auto-generated flag']
+  wp_customer_sk integer [note: 'Associated customer FK']
+  wp_url varchar(100)
+  wp_type char(50)
+  wp_char_count integer [note: 'Character count']
+  wp_link_count integer [note: 'Number of links']
+  wp_image_count integer [note: 'Number of images']
+  wp_max_ad_count integer [note: 'Maximum ad count']
+  
+  Indexes {
+    wp_web_page_sk [pk]
+    wp_web_page_id [unique]
+  }
+  
+  Note: 'Web page dimension'
+}
+
+Table call_center {
+  cc_call_center_sk integer [pk, not null, note: 'Call center surrogate key']
+  cc_call_center_id char(16) [not null, note: 'Call center business key']
+  cc_rec_start_date date
+  cc_rec_end_date date
+  cc_closed_date_sk integer
+  cc_open_date_sk integer
+  cc_name varchar(50)
+  cc_class varchar(50)
+  cc_employees integer
+  cc_sq_ft integer
+  cc_hours char(20)
+  cc_manager varchar(40)
+  cc_mkt_id integer
+  cc_mkt_class char(50)
+  cc_mkt_desc varchar(100)
+  cc_market_manager varchar(40)
+  cc_division integer
+  cc_division_name varchar(50)
+  cc_company integer
+  cc_company_name char(50)
+  cc_street_number char(10)
+  cc_street_name varchar(60)
+  cc_street_type char(15)
+  cc_suite_number char(10)
+  cc_city varchar(60)
+  cc_county varchar(30)
+  cc_state char(2)
+  cc_zip char(10)
+  cc_country varchar(20)
+  cc_gmt_offset decimal(5,2)
+  cc_tax_percentage decimal(5,2)
+  
+  Indexes {
+    cc_call_center_sk [pk]
+    cc_call_center_id [unique]
+  }
+  
+  Note: 'Call center dimension with location and organizational hierarchy'
+}
+
+// ===== RELATIONSHIPS =====
+
+// Store Sales relationships
+Ref: date_dim.d_date_sk < store_sales.ss_sold_date_sk
+Ref: time_dim.t_time_sk < store_sales.ss_sold_time_sk
+Ref: item.i_item_sk < store_sales.ss_item_sk
+Ref: customer.c_customer_sk < store_sales.ss_customer_sk
+Ref: customer_demographics.cd_demo_sk < store_sales.ss_cdemo_sk
+Ref: household_demographics.hd_demo_sk < store_sales.ss_hdemo_sk
+Ref: customer_address.ca_address_sk < store_sales.ss_addr_sk
+Ref: store.s_store_sk < store_sales.ss_store_sk
+Ref: promotion.p_promo_sk < store_sales.ss_promo_sk
+
+// Catalog Sales relationships
+Ref: date_dim.d_date_sk < catalog_sales.cs_sold_date_sk
+Ref: date_dim.d_date_sk < catalog_sales.cs_ship_date_sk
+Ref: item.i_item_sk < catalog_sales.cs_item_sk
+Ref: customer.c_customer_sk < catalog_sales.cs_bill_customer_sk
+Ref: customer.c_customer_sk < catalog_sales.cs_ship_customer_sk
+Ref: call_center.cc_call_center_sk < catalog_sales.cs_call_center_sk
+Ref: catalog_page.cp_catalog_page_sk < catalog_sales.cs_catalog_page_sk
+Ref: ship_mode.sm_ship_mode_sk < catalog_sales.cs_ship_mode_sk
+Ref: warehouse.w_warehouse_sk < catalog_sales.cs_warehouse_sk
+Ref: promotion.p_promo_sk < catalog_sales.cs_promo_sk
+
+// Web Sales relationships
+Ref: date_dim.d_date_sk < web_sales.ws_sold_date_sk
+Ref: date_dim.d_date_sk < web_sales.ws_ship_date_sk
+Ref: item.i_item_sk < web_sales.ws_item_sk
+Ref: customer.c_customer_sk < web_sales.ws_bill_customer_sk
+Ref: web_page.wp_web_page_sk < web_sales.ws_web_page_sk
+Ref: web_site.web_site_sk < web_sales.ws_web_site_sk
+Ref: ship_mode.sm_ship_mode_sk < web_sales.ws_ship_mode_sk
+Ref: warehouse.w_warehouse_sk < web_sales.ws_warehouse_sk
+Ref: promotion.p_promo_sk < web_sales.ws_promo_sk
+
+// Returns relationships
+Ref: date_dim.d_date_sk < store_returns.sr_returned_date_sk
+Ref: item.i_item_sk < store_returns.sr_item_sk
+Ref: customer.c_customer_sk < store_returns.sr_customer_sk
+Ref: store.s_store_sk < store_returns.sr_store_sk
+Ref: reason.r_reason_sk < store_returns.sr_reason_sk
+
+Ref: date_dim.d_date_sk < catalog_returns.cr_returned_date_sk
+Ref: item.i_item_sk < catalog_returns.cr_item_sk
+Ref: reason.r_reason_sk < catalog_returns.cr_reason_sk
+
+Ref: date_dim.d_date_sk < web_returns.wr_returned_date_sk
+Ref: item.i_item_sk < web_returns.wr_item_sk
+Ref: reason.r_reason_sk < web_returns.wr_reason_sk
+
+// Inventory relationships
+Ref: date_dim.d_date_sk < inventory.inv_date_sk
+Ref: item.i_item_sk < inventory.inv_item_sk
+Ref: warehouse.w_warehouse_sk < inventory.inv_warehouse_sk
+
+// Customer relationships
+Ref: customer_demographics.cd_demo_sk < customer.c_current_cdemo_sk
+Ref: household_demographics.hd_demo_sk < customer.c_current_hdemo_sk
+Ref: customer_address.ca_address_sk < customer.c_current_addr_sk
+
+// Household demographics to income band
+Ref: income_band.ib_income_band_sk < household_demographics.hd_income_band_sk
+
+// ===== NOTES =====
+
+Note TPCDSSchema {
+  '''
+  # TPC-DS Benchmark Schema
+  
+  ## Overview
+  The TPC-DS benchmark is a decision support benchmark that models a multi-channel 
+  retail business including stores, catalogs, and web sales. It is designed to evaluate 
+  the performance of database systems for complex business intelligence workloads.
+  
+  ## Schema Description
+  The schema consists of 25 tables representing a retail business with:
+  
+  ### Fact Tables (7)
+  - **store_sales**: In-store transactions (largest table)
+  - **catalog_sales**: Catalog order transactions
+  - **web_sales**: Web order transactions
+  - **store_returns**: Store return transactions
+  - **catalog_returns**: Catalog return transactions
+  - **web_returns**: Web return transactions
+  - **inventory**: Inventory levels by date, item, and warehouse
+  
+  ### Dimension Tables (18)
+  - **date_dim**: Calendar date dimension (18+ years of dates)
+  - **time_dim**: Time of day dimension (86,400 seconds)
+  - **customer**: Customer master
+  - **customer_address**: Customer addresses
+  - **customer_demographics**: Customer demographic segments
+  - **household_demographics**: Household demographic segments
+  - **income_band**: Income range categories
+  - **item**: Product catalog with SCD Type 2
+  - **store**: Physical store locations
+  - **warehouse**: Distribution centers
+  - **ship_mode**: Shipping methods
+  - **reason**: Return reasons
+  - **promotion**: Marketing promotions
+  - **catalog_page**: Catalog pages
+  - **web_site**: Web sites
+  - **web_page**: Web pages
+  - **call_center**: Call centers
+  
+  ## Key Features
+  1. **Multi-Channel**: Store, catalog, and web sales channels
+  2. **Slowly Changing Dimensions**: Item and other dimensions support SCD Type 2
+  3. **Surrogate Keys**: All dimensions use surrogate keys (_sk suffix)
+  4. **Business Keys**: All dimensions include business keys (_id suffix)
+  5. **Comprehensive Demographics**: Customer, household, and income segmentation
+  6. **Returns Processing**: Full support for returns across all channels
+  
+  ## Typical Scale Factors
+  - SF1 (1GB): ~2.9M rows in store_sales
+  - SF10 (10GB): ~28.8M rows in store_sales
+  - SF100 (100GB): ~288M rows in store_sales
+  - SF1000 (1TB): ~2.88B rows in store_sales
+  - SF10000 (10TB): ~28.8B rows in store_sales
+  
+  ## Benchmark Queries
+  The TPC-DS benchmark includes 99 complex analytical queries testing:
+  - Multi-dimensional analytics
+  - Complex joins (10+ tables)
+  - Window functions and ranking
+  - CTEs and subqueries
+  - Slowly changing dimension handling
+  - Multi-channel analysis
+  - Customer behavior analysis
+  - Inventory and supply chain analytics
+  
+  ## Use Cases
+  - Performance testing for modern data warehouses
+  - MPP database evaluation
+  - Cloud data warehouse benchmarking
+  - Query optimizer testing
+  - Distributed query processing
+  - Data lakehouse performance evaluation
+  - BI tool performance testing
+  '''
+}

@@ -2,7 +2,7 @@ import posixpath
 import importlib.util
 import fsspec
 from fsspec import AbstractFileSystem
-from lakegen.utils.path_utils import to_unix_path
+from lakegen.utils.utils import to_unix_path
 
 class _TPCGen:
     """
