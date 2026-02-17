@@ -1,0 +1,395 @@
+// Industrial Part Sales Data Model
+// This DBML file documents the schema for the industrial parts sales and logistics system
+// Generated: December 2025
+
+Project IndustrialPartSales {
+  database_type: 'JSON/Parquet Data Lake'
+  Note: 'Schema for industrial parts sales, logistics, and shipment tracking system'
+}
+
+// ===== CORE ENTITIES =====
+
+Table Customer {
+  CustomerId varchar [pk, note: 'UUID - Primary identifier']
+  CustomerName varchar [not null, note: 'Company or individual name']
+  Description varchar [note: 'Business description or catch phrase']
+  PrimaryContactFirstName varchar
+  PrimaryContactLastName varchar
+  PrimaryContactEmail varchar
+  PrimaryContactPhone varchar
+  
+  // Delivery Address fields (exploded from nested DeliveryAddress object)
+  DeliveryAddress varchar
+  DeliveryCity varchar
+  DeliveryState varchar(2)
+  DeliveryZipCode varchar(10)
+  DeliveryCountry varchar(3)
+  DeliveryLatitude decimal(9,6)
+  DeliveryLongitude decimal(9,6)
+  
+  // Billing Address fields (exploded from nested BillingAddress object)
+  BillingAddress varchar
+  BillingCity varchar
+  BillingState varchar(2)
+  BillingZipCode varchar(10)
+  BillingCountry varchar(3)
+  
+  OrganizationId integer [note: 'System identifier based on hostname']
+  GeneratedAt timestamp [note: 'UTC timestamp when record was generated']
+  
+  Indexes {
+    CustomerId [pk]
+    CustomerName
+  }
+  
+  Note: 'Customer master data with delivery and billing addresses exploded as columns'
+}
+
+Table Item {
+  ItemId varchar [pk, note: 'UUID - Primary identifier']
+  SKU varchar [unique, not null, note: 'Stock Keeping Unit - format: PREFIX-SIZE-SUBCAT-NUMBER']
+  Description varchar [not null]
+  Brand varchar [not null, note: 'Manufacturer brand (e.g., McMillan Engineering)']
+  Category varchar [not null, note: 'Flow, Structural, Drainage, Instrumentation, Misc. Components']
+  Subcategory varchar [not null, note: 'Specific product type']
+  Material varchar [not null, note: 'Material specification (e.g., A106 Grade B, 316L, Inconel 625)']
+  NominalSize varchar [note: 'Size specification (e.g., 1/2", 3", DN50)']
+  EndConnection varchar [note: 'Connection type (e.g., Buttweld, NPT, Flanged)']
+  PressureClass integer [note: 'Pressure rating (150, 300, 600, 900, 1500, 2500)']
+  Weight decimal [note: 'Weight in pounds']
+  Cost decimal(10,2) [note: 'Unit cost']
+  ListPrice decimal(10,2) [note: 'List price for sale']
+  IsSDOFCertified varchar(1) [note: 'Y/N - Structural Dynamics of Flow certification']
+  StructuralIndex decimal(6,4) [note: 'Structural integrity rating 0-1']
+  SpanRating decimal [note: 'Structural span rating']
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    ItemId [pk]
+    SKU [unique]
+    Brand
+    Category
+    Material
+  }
+  
+  Note: 'Product catalog for industrial parts and components'
+}
+
+Table Order {
+  OrderId varchar [pk, note: 'UUID - Primary identifier']
+  OrderNumber varchar [unique, not null, note: 'Format: SO + numeric']
+  OrderDate date [not null]
+  OrderTotal decimal(10,2) [note: 'Total order value']
+  Source varchar [note: 'Email, Web, Phone']
+  CustomerId varchar [not null]
+  
+  // Order Line fields (exploded from nested OrderLines array)
+  LineNumber integer [not null, note: 'Line sequence number within order']
+  ItemId varchar [not null]
+  SKU varchar
+  Description varchar
+  NetWeight decimal [note: 'Total weight for line (Quantity × Item.Weight)']
+  Quantity integer [not null]
+  UnitPrice decimal(10,2)
+  ExtendedPrice decimal(10,2) [note: 'UnitPrice × Quantity']
+  WarrantyIncluded boolean
+  
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    (OrderId, LineNumber) [pk]
+    OrderNumber
+    CustomerId
+    OrderDate
+    ItemId
+  }
+  
+  Note: 'Sales orders with order lines exploded to order line grain - one row per order line'
+}
+
+Table Shipment {
+  ShipmentId varchar [pk, note: 'UUID - Primary identifier']
+  TrackingNumber varchar [unique, not null, note: 'Format: FSX + alphanumeric']
+  CustomerId varchar
+  CustomerName varchar
+  OrderId varchar
+  OrderLineList json [note: 'Array of line numbers from order']
+  ServiceLevel varchar [not null, note: 'Standard, Express, Priority, Freight']
+  ShipDate timestamp [not null]
+  CommittedDeliveryDate timestamp [not null]
+  
+  // Origin location
+  OriginAddress varchar
+  OriginCity varchar
+  OriginState varchar(2)
+  OriginZipCode varchar(10)
+  OriginCountry varchar(3)
+  OriginLatitude decimal(9,6)
+  OriginLongitude decimal(9,6)
+  
+  // Destination location
+  DestinationAddress varchar
+  DestinationCity varchar
+  DestinationState varchar(2)
+  DestinationZipCode varchar(10)
+  DestinationCountry varchar(3)
+  DestinationLatitude decimal(9,6)
+  DestinationLongitude decimal(9,6)
+  
+  // Package details
+  Weight decimal [note: 'Total weight in pounds including packaging']
+  Length decimal [note: 'Inches']
+  Width decimal [note: 'Inches']
+  Height decimal [note: 'Inches']
+  Volume decimal [note: 'Cubic feet']
+  DeclaredValue decimal(10,2)
+  
+  // Special handling
+  IsHazardous boolean
+  IsFragile boolean
+  RequiresRefrigeration boolean
+  LateDeliveryPenaltyPerDay decimal(10,2)
+  SpecialInstructions text
+  
+  // Facility routing
+  CurrentFacilityId varchar
+  OriginFacilityId varchar
+  DestinationFacilityId varchar
+  Distance decimal [note: 'Distance in miles']
+  
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    ShipmentId [pk]
+    TrackingNumber [unique]
+    CustomerId
+    OrderId
+    ServiceLevel
+    ShipDate
+    CurrentFacilityId
+  }
+  
+  Note: 'Shipment records tracking packages through logistics network'
+}
+
+Table ShipmentScanEvent {
+  EventId varchar [pk, note: 'UUID - Event identifier (same for all events in a shipment journey)']
+  SequenceNumber integer [not null, note: 'Event sequence within shipment journey']
+  ShipmentId varchar [not null]
+  TrackingNumber varchar [not null]
+  EventType varchar [not null, note: 'Created, Received, Processed, Departed, InTransit, OutForDelivery, DeliveryAttempted, Delivered, Exception, ExceptionResolved, Rerouted']
+  EventTimestamp timestamp [not null]
+  
+  // Location and processing
+  FacilityId varchar
+  EmployeeId varchar
+  ScanDeviceId varchar
+  LocationLatitude decimal(9,6)
+  LocationLongitude decimal(9,6)
+  
+  // Routing information
+  NextWaypointFacilityId varchar [note: 'Next planned stop']
+  RouteId varchar
+  ScheduleId varchar
+  EstimatedArrivalTime timestamp
+  
+  // Exception handling
+  ExceptionCode varchar
+  ExceptionSeverity varchar [note: 'Low, Medium, High, Critical']
+  ResolutionAction text
+  RelatedExceptionEventId varchar [note: 'Links to original exception event']
+  
+  // Sorting and processing
+  SortingEquipmentId varchar
+  SortLaneId varchar
+  AdditionalData json [note: 'Flexible data for event-specific details']
+  
+  // Snapshot of shipment state at event time
+  CurrentServiceLevel varchar
+  CurrentOriginFacilityId varchar
+  CurrentDestinationFacilityId varchar
+  PlannedPathSnapshot json [note: 'Array of facility IDs representing planned route']
+  
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    (EventId, SequenceNumber) [pk]
+    ShipmentId
+    TrackingNumber
+    EventType
+    EventTimestamp
+    FacilityId
+    ExceptionCode
+  }
+  
+  Note: 'Detailed scan events tracking shipment progress through network'
+}
+
+// ===== REFERENCE DATA =====
+
+Table Facility {
+  FacilityId varchar [pk, note: 'Format: HUB001, DC001, LC001']
+  FacilityName varchar [not null]
+  FacilityType varchar [not null, note: 'Hub, Distribution, Local']
+  Address varchar
+  City varchar
+  State varchar(2)
+  ZipCode varchar(10)
+  Country varchar(3)
+  Latitude decimal(9,6)
+  Longitude decimal(9,6)
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    FacilityId [pk]
+    FacilityType
+    State
+  }
+  
+  Note: 'Logistics facilities: hubs (3), distribution centers (5), local facilities (5)'
+}
+
+Table Route {
+  RouteId varchar [pk, note: 'Format: RT001-RT166']
+  OriginFacilityId varchar [not null]
+  DestinationFacilityId varchar [not null]
+  TransportMode varchar [not null, note: 'Air, Ground']
+  TravelTimeHours decimal(4,1) [note: 'Expected travel time']
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    RouteId [pk]
+    (OriginFacilityId, DestinationFacilityId)
+    TransportMode
+  }
+  
+  Note: 'Pre-defined routes between facilities with travel times'
+}
+
+Table ServiceLevel {
+  ServiceLevelId varchar [pk]
+  Level varchar [unique, not null, note: 'Standard, Express, Priority, Freight']
+  Weight integer [note: 'Selection weight for random generation']
+  Days integer [note: 'Typical delivery days']
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    ServiceLevelId [pk]
+    Level [unique]
+  }
+  
+  Note: 'Available service levels for shipments'
+}
+
+Table ExceptionType {
+  ExceptionTypeId varchar [pk]
+  Code varchar [unique, not null, note: 'DELAY, DAMAGE, WEATHER, etc.']
+  Description varchar
+  Severity varchar [note: 'Low, Medium, High, Critical']
+  OrganizationId integer
+  GeneratedAt timestamp
+  
+  Indexes {
+    ExceptionTypeId [pk]
+    Code [unique]
+    Severity
+  }
+  
+  Note: 'Exception types that can occur during shipment'
+}
+
+// ===== NESTED OBJECTS (Not separate tables) =====
+
+TableGroup ExplodedObjects {
+  Note: 'Nested JSON objects are exploded as columns within their parent tables at the appropriate grain'
+}
+
+// ===== RELATIONSHIPS =====
+
+// Customer to Order (1:N at order line grain)
+Ref: Customer.CustomerId < Order.CustomerId
+
+// Item to Order (1:N at order line grain)
+Ref: Item.ItemId < Order.ItemId
+
+// Order to Shipment (1:N - one order can have multiple shipments)
+Ref: Order.OrderId < Shipment.OrderId
+
+// Customer to Shipment (1:N)
+Ref: Customer.CustomerId < Shipment.CustomerId
+
+// Shipment to Events (1:N)
+Ref: Shipment.ShipmentId < ShipmentScanEvent.ShipmentId
+
+// Facility relationships
+Ref: Facility.FacilityId < Shipment.CurrentFacilityId
+Ref: Facility.FacilityId < Shipment.OriginFacilityId
+Ref: Facility.FacilityId < Shipment.DestinationFacilityId
+Ref: Facility.FacilityId < ShipmentScanEvent.FacilityId
+Ref: Facility.FacilityId < ShipmentScanEvent.NextWaypointFacilityId
+
+// Route relationships
+Ref: Facility.FacilityId < Route.OriginFacilityId
+Ref: Facility.FacilityId < Route.DestinationFacilityId
+Ref: Route.RouteId < ShipmentScanEvent.RouteId
+
+// Exception relationships
+Ref: ExceptionType.Code < ShipmentScanEvent.ExceptionCode
+
+// Service Level relationships
+Ref: ServiceLevel.Level < Shipment.ServiceLevel
+
+// ===== METADATA =====
+
+Table _meta [note: 'Included in every JSON file'] {
+  schemaVersion varchar
+  producer varchar
+  recordType varchar [note: 'shipment, shipment_scan_event, order, customer, item']
+  enqueuedTime timestamp [note: 'UTC timestamp when file was written']
+}
+
+// ===== NOTES =====
+
+Note DataModel {
+  '''
+  # Industrial Part Sales Data Model
+  
+  ## Overview
+  This schema represents a complete industrial parts sales and logistics tracking system.
+  
+  ## Data Generation
+  - All data is synthetically generated using Faker and custom generators
+  - Files are written as JSON with metadata headers or Parquet format
+  - Thread-safe generation supports concurrent data production
+  
+  ## Key Patterns
+  1. **Customer-Order-Shipment Flow**: Customers place orders, which generate shipments
+  2. **Item Catalog**: 500+ industrial parts with realistic specifications
+  3. **Logistics Network**: 13 facilities connected by 166+ routes
+  4. **Event Tracking**: Detailed scan events track shipment progress
+  5. **Exception Handling**: Rich exception data with severity and resolution
+  6. **Denormalized Structure**: Nested objects exploded to appropriate grain
+     - Order table at order line grain (one row per line item)
+     - Customer addresses as columns on Customer table
+  
+  ## Reference Data (Static)
+  - Facilities (13 total): 3 Hubs, 5 Distribution Centers, 5 Local facilities
+  - Routes (166 total): Pre-defined paths with Air/Ground transport modes
+  - Service Levels: Standard (4 days), Express (2 days), Priority, Freight
+  - Exception Types: Various failure modes with severity levels
+  
+  ## Special Features
+  - Geospatial data (lat/long) for facilities and addresses
+  - Realistic material specifications (steels, alloys, composites)
+  - Package dimensions calculated from weight and density
+  - Service-level-based delivery commitments and penalties
+  - Thread-safe concurrent generation with locks on shared catalogs
+  '''
+}

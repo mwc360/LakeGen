@@ -1,0 +1,268 @@
+import re
+
+FACILITIES = [
+  {"FacilityId": "HUB001", "FacilityName": "Atlanta Hub", "FacilityType": "Hub", "Address": "1500 Aviation Blvd", "City": "Atlanta", "State": "GA", "ZipCode": "30320", "Country": "USA", "Latitude": 33.6407, "Longitude": -84.4277},
+  {"FacilityId": "HUB002", "FacilityName": "Chicago Hub", "FacilityType": "Hub", "Address": "2450 Cargo Road", "City": "Chicago", "State": "IL", "ZipCode": "60666", "Country": "USA", "Latitude": 41.9742, "Longitude": -87.9073},
+  {"FacilityId": "HUB003", "FacilityName": "Denver Hub", "FacilityType": "Hub", "Address": "8700 Peña Blvd", "City": "Denver", "State": "CO", "ZipCode": "80249", "Country": "USA", "Latitude": 39.8561, "Longitude": -104.6737},
+  {"FacilityId": "DC001", "FacilityName": "Dallas Distribution Center", "FacilityType": "Distribution", "Address": "3200 Commerce Street", "City": "Dallas", "State": "TX", "ZipCode": "75261", "Country": "USA", "Latitude": 32.8998, "Longitude": -97.0403},
+  {"FacilityId": "DC002", "FacilityName": "Phoenix Distribution Center", "FacilityType": "Distribution", "Address": "4150 Sky Harbor Blvd", "City": "Phoenix", "State": "AZ", "ZipCode": "85034", "Country": "USA", "Latitude": 33.4352, "Longitude": -112.0101},
+  {"FacilityId": "DC003", "FacilityName": "Seattle Distribution Center", "FacilityType": "Distribution", "Address": "6800 Airport Way S", "City": "Seattle", "State": "WA", "ZipCode": "98158", "Country": "USA", "Latitude": 47.4502, "Longitude": -122.3088},
+  {"FacilityId": "DC004", "FacilityName": "Columbus Distribution Center", "FacilityType": "Distribution", "Address": "5900 Groveport Road", "City": "Columbus", "State": "OH", "ZipCode": "43219", "Country": "USA", "Latitude": 39.9612, "Longitude": -82.9988},
+  {"FacilityId": "DC005", "FacilityName": "Louisville Distribution Center", "FacilityType": "Distribution", "Address": "1200 Distribution Drive", "City": "Louisville", "State": "KY", "ZipCode": "40209", "Country": "USA", "Latitude": 38.1781, "Longitude": -85.7369},
+  {"FacilityId": "LC001", "FacilityName": "New York City Local", "FacilityType": "Local", "Address": "421 W 31st Street", "City": "New York", "State": "NY", "ZipCode": "10001", "Country": "USA", "Latitude": 40.7128, "Longitude": -74.0060},
+  {"FacilityId": "LC002", "FacilityName": "Los Angeles Local", "FacilityType": "Local", "Address": "7850 Alameda Street", "City": "Los Angeles", "State": "CA", "ZipCode": "90001", "Country": "USA", "Latitude": 34.0522, "Longitude": -118.2437},
+  {"FacilityId": "LC003", "FacilityName": "Miami Local", "FacilityType": "Local", "Address": "3900 NW 25th Street", "City": "Miami", "State": "FL", "ZipCode": "33126", "Country": "USA", "Latitude": 25.7617, "Longitude": -80.1918},
+  {"FacilityId": "LC004", "FacilityName": "Boston Local", "FacilityType": "Local", "Address": "275 East Service Road", "City": "Boston", "State": "MA", "ZipCode": "02128", "Country": "USA", "Latitude": 42.3601, "Longitude": -71.0589},
+  {"FacilityId": "LC005", "FacilityName": "San Francisco Local", "FacilityType": "Local", "Address": "1650 Rollins Road", "City": "San Francisco", "State": "CA", "ZipCode": "94128", "Country": "USA", "Latitude": 37.7749, "Longitude": -122.4194}
+]
+
+ROUTES = [
+    # Hub to Hub routes (Air and Ground)
+    {"RouteId": "RT001", "OriginFacilityId": "HUB001", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 2.0},
+    {"RouteId": "RT002", "OriginFacilityId": "HUB002", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 1.9},
+    {"RouteId": "RT003", "OriginFacilityId": "HUB001", "DestinationFacilityId": "HUB002", "TransportMode": "Ground", "TravelTimeHours": 12.5},
+    {"RouteId": "RT004", "OriginFacilityId": "HUB002", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 12.3},
+    {"RouteId": "RT005", "OriginFacilityId": "HUB001", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 3.2},
+    {"RouteId": "RT006", "OriginFacilityId": "HUB003", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 3.1},
+    {"RouteId": "RT007", "OriginFacilityId": "HUB001", "DestinationFacilityId": "HUB003", "TransportMode": "Ground", "TravelTimeHours": 24.5},
+    {"RouteId": "RT008", "OriginFacilityId": "HUB003", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 24.3},
+    {"RouteId": "RT009", "OriginFacilityId": "HUB002", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.4},
+    {"RouteId": "RT010", "OriginFacilityId": "HUB003", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT011", "OriginFacilityId": "HUB002", "DestinationFacilityId": "HUB003", "TransportMode": "Ground", "TravelTimeHours": 16.8},
+    {"RouteId": "RT012", "OriginFacilityId": "HUB003", "DestinationFacilityId": "HUB002", "TransportMode": "Ground", "TravelTimeHours": 16.7},
+    # Hub to Distribution Center routes
+    {"RouteId": "RT013", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 2.2},
+    {"RouteId": "RT014", "OriginFacilityId": "DC001", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 2.1},
+    {"RouteId": "RT015", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 14.0},
+    {"RouteId": "RT016", "OriginFacilityId": "DC001", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 14.2},
+    {"RouteId": "RT017", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 3.4},
+    {"RouteId": "RT018", "OriginFacilityId": "DC002", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 3.3},
+    {"RouteId": "RT019", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 5.5},
+    {"RouteId": "RT020", "OriginFacilityId": "DC003", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 5.4},
+    {"RouteId": "RT021", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 1.8},
+    {"RouteId": "RT022", "OriginFacilityId": "DC004", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 1.7},
+    {"RouteId": "RT023", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 9.2},
+    {"RouteId": "RT024", "OriginFacilityId": "DC004", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 9.4},
+    {"RouteId": "RT025", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 1.3},
+    {"RouteId": "RT026", "OriginFacilityId": "DC005", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 1.2},
+    {"RouteId": "RT027", "OriginFacilityId": "HUB001", "DestinationFacilityId": "DC005", "TransportMode": "Ground", "TravelTimeHours": 7.0},
+    {"RouteId": "RT028", "OriginFacilityId": "DC005", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 7.2},
+    {"RouteId": "RT029", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 2.2},
+    {"RouteId": "RT030", "OriginFacilityId": "DC001", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 2.1},
+    {"RouteId": "RT031", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 3.5},
+    {"RouteId": "RT032", "OriginFacilityId": "DC002", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 3.4},
+    {"RouteId": "RT033", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 4.0},
+    {"RouteId": "RT034", "OriginFacilityId": "DC003", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 3.9},
+    {"RouteId": "RT035", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 1.2},
+    {"RouteId": "RT036", "OriginFacilityId": "DC004", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 1.1},
+    {"RouteId": "RT037", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 6.5},
+    {"RouteId": "RT038", "OriginFacilityId": "DC004", "DestinationFacilityId": "HUB002", "TransportMode": "Ground", "TravelTimeHours": 6.7},
+    {"RouteId": "RT039", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 1.4},
+    {"RouteId": "RT040", "OriginFacilityId": "DC005", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 1.3},
+    {"RouteId": "RT041", "OriginFacilityId": "HUB002", "DestinationFacilityId": "DC005", "TransportMode": "Ground", "TravelTimeHours": 6.8},
+    {"RouteId": "RT042", "OriginFacilityId": "DC005", "DestinationFacilityId": "HUB002", "TransportMode": "Ground", "TravelTimeHours": 7.0},
+    {"RouteId": "RT043", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 2.1},
+    {"RouteId": "RT044", "OriginFacilityId": "DC001", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.0},
+    {"RouteId": "RT045", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 1.7},
+    {"RouteId": "RT046", "OriginFacilityId": "DC002", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 1.6},
+    {"RouteId": "RT047", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 16.0},
+    {"RouteId": "RT048", "OriginFacilityId": "DC002", "DestinationFacilityId": "HUB003", "TransportMode": "Ground", "TravelTimeHours": 15.8},
+    {"RouteId": "RT049", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT050", "OriginFacilityId": "DC003", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.2},
+    {"RouteId": "RT051", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 2.8},
+    {"RouteId": "RT052", "OriginFacilityId": "DC004", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.7},
+    {"RouteId": "RT053", "OriginFacilityId": "HUB003", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 2.5},
+    {"RouteId": "RT054", "OriginFacilityId": "DC005", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.4},
+    # Hub to Local routes
+    {"RouteId": "RT055", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT056", "OriginFacilityId": "LC001", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 2.2},
+    {"RouteId": "RT057", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 4.8},
+    {"RouteId": "RT058", "OriginFacilityId": "LC002", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 4.7},
+    {"RouteId": "RT059", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 1.8},
+    {"RouteId": "RT060", "OriginFacilityId": "LC003", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 1.7},
+    {"RouteId": "RT061", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC003", "TransportMode": "Ground", "TravelTimeHours": 12.5},
+    {"RouteId": "RT062", "OriginFacilityId": "LC003", "DestinationFacilityId": "HUB001", "TransportMode": "Ground", "TravelTimeHours": 12.7},
+    {"RouteId": "RT063", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 2.4},
+    {"RouteId": "RT064", "OriginFacilityId": "LC004", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT065", "OriginFacilityId": "HUB001", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 5.2},
+    {"RouteId": "RT066", "OriginFacilityId": "LC005", "DestinationFacilityId": "HUB001", "TransportMode": "Air", "TravelTimeHours": 5.1},
+    {"RouteId": "RT067", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 2.0},
+    {"RouteId": "RT068", "OriginFacilityId": "LC001", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 1.9},
+    {"RouteId": "RT069", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC001", "TransportMode": "Ground", "TravelTimeHours": 16.0},
+    {"RouteId": "RT070", "OriginFacilityId": "LC001", "DestinationFacilityId": "HUB002", "TransportMode": "Ground", "TravelTimeHours": 16.2},
+    {"RouteId": "RT071", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 4.1},
+    {"RouteId": "RT072", "OriginFacilityId": "LC002", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 4.0},
+    {"RouteId": "RT073", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 3.0},
+    {"RouteId": "RT074", "OriginFacilityId": "LC003", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 2.9},
+    {"RouteId": "RT075", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 1.9},
+    {"RouteId": "RT076", "OriginFacilityId": "LC004", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 1.8},
+    {"RouteId": "RT077", "OriginFacilityId": "HUB002", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 4.3},
+    {"RouteId": "RT078", "OriginFacilityId": "LC005", "DestinationFacilityId": "HUB002", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT079", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT080", "OriginFacilityId": "LC001", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 4.1},
+    {"RouteId": "RT081", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT082", "OriginFacilityId": "LC002", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.2},
+    {"RouteId": "RT083", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 4.5},
+    {"RouteId": "RT084", "OriginFacilityId": "LC003", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 4.4},
+    {"RouteId": "RT085", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 4.3},
+    {"RouteId": "RT086", "OriginFacilityId": "LC004", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT087", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 2.1},
+    {"RouteId": "RT088", "OriginFacilityId": "LC005", "DestinationFacilityId": "HUB003", "TransportMode": "Air", "TravelTimeHours": 2.0},
+    {"RouteId": "RT089", "OriginFacilityId": "HUB003", "DestinationFacilityId": "LC005", "TransportMode": "Ground", "TravelTimeHours": 18.5},
+    {"RouteId": "RT090", "OriginFacilityId": "LC005", "DestinationFacilityId": "HUB003", "TransportMode": "Ground", "TravelTimeHours": 18.7},
+    # Distribution Center to Distribution Center routes
+    {"RouteId": "RT091", "OriginFacilityId": "DC001", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 17.5},
+    {"RouteId": "RT092", "OriginFacilityId": "DC002", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 17.3},
+    {"RouteId": "RT093", "OriginFacilityId": "DC001", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT094", "OriginFacilityId": "DC003", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 4.1},
+    {"RouteId": "RT095", "OriginFacilityId": "DC001", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 18.0},
+    {"RouteId": "RT096", "OriginFacilityId": "DC004", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 17.8},
+    {"RouteId": "RT097", "OriginFacilityId": "DC001", "DestinationFacilityId": "DC005", "TransportMode": "Ground", "TravelTimeHours": 14.0},
+    {"RouteId": "RT098", "OriginFacilityId": "DC005", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 13.8},
+    {"RouteId": "RT099", "OriginFacilityId": "DC002", "DestinationFacilityId": "DC003", "TransportMode": "Ground", "TravelTimeHours": 22.5},
+    {"RouteId": "RT100", "OriginFacilityId": "DC003", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 22.3},
+    {"RouteId": "RT101", "OriginFacilityId": "DC002", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 2.8},
+    {"RouteId": "RT102", "OriginFacilityId": "DC003", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 2.7},
+    {"RouteId": "RT103", "OriginFacilityId": "DC002", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 3.4},
+    {"RouteId": "RT104", "OriginFacilityId": "DC004", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 3.3},
+    {"RouteId": "RT105", "OriginFacilityId": "DC002", "DestinationFacilityId": "DC005", "TransportMode": "Ground", "TravelTimeHours": 24.0},
+    {"RouteId": "RT106", "OriginFacilityId": "DC005", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 23.8},
+    {"RouteId": "RT107", "OriginFacilityId": "DC003", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 3.8},
+    {"RouteId": "RT108", "OriginFacilityId": "DC004", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 3.7},
+    {"RouteId": "RT109", "OriginFacilityId": "DC003", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 3.6},
+    {"RouteId": "RT110", "OriginFacilityId": "DC005", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 3.5},
+    {"RouteId": "RT111", "OriginFacilityId": "DC004", "DestinationFacilityId": "DC005", "TransportMode": "Ground", "TravelTimeHours": 4.2},
+    {"RouteId": "RT112", "OriginFacilityId": "DC005", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 4.0},
+    # Distribution Center to Local routes
+    {"RouteId": "RT113", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 3.3},
+    {"RouteId": "RT114", "OriginFacilityId": "LC001", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 3.2},
+    {"RouteId": "RT115", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 3.0},
+    {"RouteId": "RT116", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 2.9},
+    {"RouteId": "RT117", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC002", "TransportMode": "Ground", "TravelTimeHours": 28.0},
+    {"RouteId": "RT118", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 27.8},
+    {"RouteId": "RT119", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 2.5},
+    {"RouteId": "RT120", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 2.4},
+    {"RouteId": "RT121", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC003", "TransportMode": "Ground", "TravelTimeHours": 22.0},
+    {"RouteId": "RT122", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC001", "TransportMode": "Ground", "TravelTimeHours": 21.8},
+    {"RouteId": "RT123", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 3.5},
+    {"RouteId": "RT124", "OriginFacilityId": "LC004", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 3.4},
+    {"RouteId": "RT125", "OriginFacilityId": "DC001", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 3.6},
+    {"RouteId": "RT126", "OriginFacilityId": "LC005", "DestinationFacilityId": "DC001", "TransportMode": "Air", "TravelTimeHours": 3.5},
+    {"RouteId": "RT127", "OriginFacilityId": "DC002", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 3.9},
+    {"RouteId": "RT128", "OriginFacilityId": "LC001", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 3.8},
+    {"RouteId": "RT129", "OriginFacilityId": "DC002", "DestinationFacilityId": "LC002", "TransportMode": "Ground", "TravelTimeHours": 7.0},
+    {"RouteId": "RT130", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 6.8},
+    {"RouteId": "RT131", "OriginFacilityId": "DC002", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 3.8},
+    {"RouteId": "RT132", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 3.7},
+    {"RouteId": "RT133", "OriginFacilityId": "DC002", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT134", "OriginFacilityId": "LC004", "DestinationFacilityId": "DC002", "TransportMode": "Air", "TravelTimeHours": 4.1},
+    {"RouteId": "RT135", "OriginFacilityId": "DC002", "DestinationFacilityId": "LC005", "TransportMode": "Ground", "TravelTimeHours": 12.5},
+    {"RouteId": "RT136", "OriginFacilityId": "LC005", "DestinationFacilityId": "DC002", "TransportMode": "Ground", "TravelTimeHours": 12.3},
+    {"RouteId": "RT137", "OriginFacilityId": "DC003", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 5.0},
+    {"RouteId": "RT138", "OriginFacilityId": "LC001", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 4.9},
+    {"RouteId": "RT139", "OriginFacilityId": "DC003", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 2.8},
+    {"RouteId": "RT140", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 2.7},
+    {"RouteId": "RT141", "OriginFacilityId": "DC003", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 5.8},
+    {"RouteId": "RT142", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 5.7},
+    {"RouteId": "RT143", "OriginFacilityId": "DC003", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 5.2},
+    {"RouteId": "RT144", "OriginFacilityId": "LC004", "DestinationFacilityId": "DC003", "TransportMode": "Air", "TravelTimeHours": 5.1},
+    {"RouteId": "RT145", "OriginFacilityId": "DC003", "DestinationFacilityId": "LC005", "TransportMode": "Ground", "TravelTimeHours": 12.5},
+    {"RouteId": "RT146", "OriginFacilityId": "LC005", "DestinationFacilityId": "DC003", "TransportMode": "Ground", "TravelTimeHours": 12.3},
+    {"RouteId": "RT147", "OriginFacilityId": "DC004", "DestinationFacilityId": "LC001", "TransportMode": "Ground", "TravelTimeHours": 10.0},
+    {"RouteId": "RT148", "OriginFacilityId": "LC001", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 9.8},
+    {"RouteId": "RT149", "OriginFacilityId": "DC004", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 4.5},
+    {"RouteId": "RT150", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 4.4},
+    {"RouteId": "RT151", "OriginFacilityId": "DC004", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 2.4},
+    {"RouteId": "RT152", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 2.3},
+    {"RouteId": "RT153", "OriginFacilityId": "DC004", "DestinationFacilityId": "LC004", "TransportMode": "Ground", "TravelTimeHours": 12.0},
+    {"RouteId": "RT154", "OriginFacilityId": "LC004", "DestinationFacilityId": "DC004", "TransportMode": "Ground", "TravelTimeHours": 11.8},
+    {"RouteId": "RT155", "OriginFacilityId": "DC004", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 4.6},
+    {"RouteId": "RT156", "OriginFacilityId": "LC005", "DestinationFacilityId": "DC004", "TransportMode": "Air", "TravelTimeHours": 4.5},
+    {"RouteId": "RT157", "OriginFacilityId": "DC005", "DestinationFacilityId": "LC001", "TransportMode": "Air", "TravelTimeHours": 1.9},
+    {"RouteId": "RT158", "OriginFacilityId": "LC001", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 1.8},
+    {"RouteId": "RT159", "OriginFacilityId": "DC005", "DestinationFacilityId": "LC002", "TransportMode": "Air", "TravelTimeHours": 4.3},
+    {"RouteId": "RT160", "OriginFacilityId": "LC002", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 4.2},
+    {"RouteId": "RT161", "OriginFacilityId": "DC005", "DestinationFacilityId": "LC003", "TransportMode": "Air", "TravelTimeHours": 2.0},
+    {"RouteId": "RT162", "OriginFacilityId": "LC003", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 1.9},
+    {"RouteId": "RT163", "OriginFacilityId": "DC005", "DestinationFacilityId": "LC004", "TransportMode": "Air", "TravelTimeHours": 1.8},
+    {"RouteId": "RT164", "OriginFacilityId": "LC004", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 1.7},
+    {"RouteId": "RT165", "OriginFacilityId": "DC005", "DestinationFacilityId": "LC005", "TransportMode": "Air", "TravelTimeHours": 4.4},
+    {"RouteId": "RT166", "OriginFacilityId": "LC005", "DestinationFacilityId": "DC005", "TransportMode": "Air", "TravelTimeHours": 4.3}
+]
+# Define event types
+EVENT_TYPES = [
+    "Created", "Received", "Processed", "Departed", "InTransit", "OutForDelivery", 
+    "DeliveryAttempted", "Delivered", "Exception", "ExceptionResolved", "Rerouted"
+]
+# Service levels
+SERVICE_LEVELS = [
+    {"level": "Standard", "weight": 60, "days": 4},
+    {"level": "Express", "weight": 25, "days": 2},
+    {"level": "Priority", "weight": 10, "days": 1},
+    {"level": "Freight", "weight": 5, "days": 6}
+]
+# Exception types
+EXCEPTION_TYPES = [
+    {"code": "WEATHER", "severity": "Major", "description": "Weather delay"},
+    {"code": "DAMAGED", "severity": "Major", "description": "Package damaged"},
+    {"code": "ADDRESS", "severity": "Minor", "description": "Address issue"},
+    {"code": "CUSTOMS", "severity": "Major", "description": "Customs delay"},
+    {"code": "CAPACITY", "severity": "Minor", "description": "Capacity constraint"},
+    {"code": "NOONE", "severity": "Minor", "description": "No one at delivery location"},
+    {"code": "VEHICLE", "severity": "Major", "description": "Vehicle breakdown"}
+]
+# Resolution actions
+RESOLUTION_ACTIONS = ["Reroute", "Repackage", "Delay", "CustomerContact", "ReturnToSender"]
+# Scan devices
+SCAN_DEVICES = ["SCAN001", "SCAN002", "SCAN003", "SCAN004", "SCAN005", "SCAN006", 
+                "MOBILE001", "MOBILE002", "MOBILE003", "SORTER01", "SORTER02", "GPS001"]
+# Employees
+EMPLOYEES = [f"EMP{i:03d}" for i in range(100, 150)]
+LOCALES = ['en_US','es_ES']
+PHRASES = {
+  "pos": {"en_US": ["Arrived on time","Driver was kind","Package intact","Smooth delivery"],
+          "es_ES": ["Llegó a tiempo","Repartidor amable","Paquete intacto","Entrega sin problemas"]},
+  "neg": {"en_US": ["Late delivery","Box damaged","No update on tracking","Driver left at wrong door"],
+          "es_ES": ["Entrega tardía","Caja dañada","Sin actualización de seguimiento","Dejado en la puerta equivocada"]},
+  "neu": {"en_US": ["Left at the front gate","Signed at reception","Handed to neighbor"],
+          "es_ES": ["Dejado en la puerta","Firmado en recepción","Consegnato al vicino"]},
+}
+PHR_FRIDGE = {
+  "pos": ["cold chain ok","bien frío"],
+  "neg": ["melted gel pack","hielo derretido"],
+  "neu": ["kept cool","mantenido frío"],
+}
+PHR_FRAGILE = {
+  "pos": ["careful handling","embalaje firme"],
+  "neg": ["cracked glass","caja aplastada"],
+  "neu": ["handle with care note","nota frágil"],
+}
+PHR_HAZ = {
+  "pos": ["labels correct","etiquetas correctas"],
+  "neg": ["missing hazmat label","etiqueta peligrosa ausente"],
+  "neu": ["hazmat item","artículo peligroso"],
+}
+# Precompiled typo patterns
+TYPO_PATTERNS = [
+  (re.compile(r"\bdelivery\b", re.I), ["delivry","deliveri","delvery"]),
+  (re.compile(r"\bdelivered\b", re.I), ["deliverd","delivred"]),
+  (re.compile(r"\bpackage\b", re.I), ["pakage","pacakge"]),
+  (re.compile(r"\bdriver\b", re.I), ["drvier","dirver"]),
+  (re.compile(r"\btracking\b", re.I), ["trackng","trackin"]),
+  (re.compile(r"\baddress\b", re.I), ["adress","addres"]),
+  (re.compile(r"\btime\b", re.I), ["tiem"]),
+  (re.compile(r"\blate\b", re.I), ["la te","l8"]),
+]
+# Jitter settings by stars
+JITTER = {
+  5: dict(typo_p=0.01, excl=(0,1), emojis=["🙂","😊","👍","🙏","✨","⭐"], emo=(0,1)),
+  4: dict(typo_p=0.02, excl=(0,1), emojis=["🙂","😊","👍","🙏","✨"],     emo=(0,1)),
+  3: dict(typo_p=0.05, excl=(0,2), emojis=["😐","🤔","🙂"],               emo=(0,1)),
+  2: dict(typo_p=0.10, excl=(1,3), emojis=["😞","😡","😤","🙄"],           emo=(1,2)),
+  1: dict(typo_p=0.15, excl=(1,4), emojis=["🤬","😡","😤","🙄","😠"],       emo=(1,2)),
+}
+
+route_lookup = {}
+for route in ROUTES:
+    key = f"{route['OriginFacilityId']}_{route['DestinationFacilityId']}"
+    route_lookup[key] = route
