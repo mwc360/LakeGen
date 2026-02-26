@@ -4,12 +4,17 @@ import time
 
 class BaseGenerator(ABC):
     
-    def __init__(self, target_folder_uri: str):
+    def __init__(self, target_folder_uri: str = None):
         self.target_folder_uri = target_folder_uri
-        self.fs, self.__fs_path = fsspec.core.url_to_fs(target_folder_uri)
-
-        self._original_rm = self.fs.rm
-        self.fs.rm = self._rm_with_retry
+        
+        # Only initialize filesystem if target_folder_uri is provided
+        if target_folder_uri:
+            self.fs, self.__fs_path = fsspec.core.url_to_fs(target_folder_uri)
+            self._original_rm = self.fs.rm
+            self.fs.rm = self._rm_with_retry
+        else:
+            self.fs = None
+            self.__fs_path = None
 
     def _rm_with_retry(self, path, **kwargs):
         """Wrapper for fs.rm() that retries up to 2 times upon failure due to ADLSg2 recursive delete issues."""
