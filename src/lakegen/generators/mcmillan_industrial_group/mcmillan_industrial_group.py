@@ -1,24 +1,18 @@
-import json
 import time
 import random
 import zlib
-import pandas as pd
 import socket
-from datetime import datetime
 from faker import Faker
 
-# from azure.eventhub import EventHubProducerClient, EventData
-# from azure.eventhub.exceptions import EventHubError
-# file target
 from pathlib import Path
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import timezone
 import posixpath
 from typing import Optional
 import fsspec
 
 from lakegen.generators.base import BaseGenerator
+from lakegen.writers import OutputWriterFactory
 
 from .entity.shipment import Shipment
 from .entity.customer import Customer
@@ -48,17 +42,31 @@ class McMillanDataGen(BaseGenerator):
         self,
         target_folder_uri: str = None,
         output_type_map: Optional[dict] = None,
+        kafka_connection_string: Optional[str] = None,
         concurrenct_threads: int = 1,
         sec_delay_between_batches: int = None,
         max_events_per_second: int = None,
     ):
         super().__init__(target_folder_uri)
-        self.output_type_map = output_type_map
+        self.output_type_map = output_type_map or {}
+        self.kafka_connection_string = kafka_connection_string
         self.concurrenct_threads = concurrenct_threads
         self.sec_delay_between_batches = sec_delay_between_batches
         self.max_events_per_second = max_events_per_second
-        for table in self.TABLES:
-            self.fs.mkdirs(posixpath.join(self.target_folder_uri, table), exist_ok=True)
+        
+        # Create output writer factory
+        self._writer_factory = OutputWriterFactory(
+            target_folder_uri=target_folder_uri,
+            kafka_connection_string=kafka_connection_string,
+            system_id=None  # Will be set after _system_id is initialized
+        )
+        
+        # Create directories for file-based outputs
+        if target_folder_uri and self.fs:
+            for table in self.TABLES:
+                output_type = self.output_type_map.get(table, "json")
+                if output_type in ["json", "parquet"]:
+                    self.fs.mkdirs(posixpath.join(self.target_folder_uri, table), exist_ok=True)
 
         # Thread control
         self._telemetry_threads = []
@@ -74,17 +82,9 @@ class McMillanDataGen(BaseGenerator):
         # Thread-safe locks for shared resources
         self._item_catalog_lock = threading.Lock()
         self._customer_set_lock = threading.Lock()
-
-    def __now_utc_iso(self):
-        return datetime.now(timezone.utc).isoformat()
-
-    def __add_standard_columns(self, data: list):
-        """Add standard metadata columns to each record in the data list."""
-        timestamp = self.__now_utc_iso()
-        for record in data:
-            record["OrganizationId"] = self._system_id
-            record["GeneratedAt"] = timestamp
-        return data
+        
+        # Update factory with system_id now that it's initialized
+        self._writer_factory.system_id = self._system_id
 
     def _write_output_data(
         self,
@@ -97,10 +97,9 @@ class McMillanDataGen(BaseGenerator):
         if self.output_type_map.get(table_name, 1) is None:
             return None # skip write if output type is None
         
-        ts = int(time.time() * 1000)
-        table_folder_uri = posixpath.join(folder_uri, table_name)
-        # remove files in folder if mode is 'Overwrite'
-        if skip_if_non_empty_root:
+        # Check if we should skip file-based writes for static data
+        if skip_if_non_empty_root and format in ["json", "parquet"] and self.fs:
+            table_folder_uri = posixpath.join(folder_uri, table_name)
             try:
                 existing_file_count = len(self.fs.ls(table_folder_uri))
             except FileNotFoundError:
@@ -108,49 +107,19 @@ class McMillanDataGen(BaseGenerator):
                 pass
             if existing_file_count > 0:
                 return None  # skip write, i.e. static reference data already exists
-
-        if format.lower() == "json":
-            return self._write_json_file(
-                posixpath.join(table_folder_uri, f"{table_name}_{ts}.json"),
-                data,
-                record_type=table_name,
-            )
-        elif format.lower() == "parquet":
-            return self._write_parquet_file(
-                posixpath.join(table_folder_uri, f"{table_name}_{ts}.parquet"),
-                data,
-            )
-        else:
-            raise ValueError(f"Unsupported format: {format}")
-
-    def _write_json_file(self, file_uri: Path, data: list, record_type: str):
-        data = self.__add_standard_columns(data)
-        """Write a list of dicts to one JSON file with a header."""
-        payload = {
-            "_meta": {
-                "schemaVersion": "1.0",
-                "producer": "lakegen.mcmillan",
-                "recordType": record_type,
-                "enqueuedTime": self.__now_utc_iso(),
-            },
-            "data": data,
-        }
-        with fsspec.open(file_uri, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
-        return file_uri
-
-    def _write_parquet_file(self, file_path: str, data: list):
-        """Write a list of dicts to one parquet file."""
-        import pyarrow as pa
-        import pyarrow.parquet as pq
-
-        data = self.__add_standard_columns(data)
-
-        table = pa.Table.from_pandas(pd.DataFrame(data))
         
-        # Use fsspec to write the parquet file to support abfss:// and other protocols
-        with fsspec.open(file_path, 'wb') as f:
-            pq.write_table(table, f)
+        # Get writer from factory
+        format = format.lower()
+        try:
+            writer = self._writer_factory.get_writer(format)
+        except ValueError as e:
+            raise ValueError(f"Error getting writer for format '{format}': {e}")
+        
+        # Write data using the appropriate writer
+        import time
+        ts = int(time.time() * 1000)
+        
+        return writer.write(table_name=table_name, data=data, timestamp=ts)
 
     def _write_static_reference_data(self):
         """Write static reference data files."""
@@ -458,6 +427,9 @@ class McMillanDataGen(BaseGenerator):
             print("Generator stopped.")
 
         self._telemetry_threads = []
+        
+        # Close all writers
+        self._writer_factory.close_all()
 
     def status(self):
         """Check if telemetry is currently running and print metrics."""

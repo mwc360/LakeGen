@@ -45,4 +45,40 @@ datagen.run()
 _Notes:_
 - TPC-DS data up to SF1000 can be generated on a 32-vCore machine. 
 - TPC-H datasets are generated extremely fast (i.e. SF1000 in 10 minutes on an 64-vCore machine).
-- The ClickBench dataset (only 1 size) should download with partitioned files in ~ 1 minute and ~ 6 minutes as a single file. 
+- The ClickBench dataset (only 1 size) should download with partitioned files in ~ 1 minute and ~ 6 minutes as a single file.
+
+#### McMillan Industrial Group - Kafka/EventHub Support
+The McMillan Industrial Group generator now supports writing data to Kafka/EventHub endpoints in addition to JSON and Parquet files. Configure output types per table using the `output_type_map` parameter.
+
+```python
+from lakegen.generators.mcmillan_industrial_group import McMillanDataGen
+
+# Kafka connection string (EventHub format)
+connection_string = "Endpoint=sb://namespace.servicebus.windows.net/;SharedAccessKeyName=key;SharedAccessKey=value;EntityPath=topic"
+
+# Configure mixed outputs: some tables to Kafka, others to files
+output_type_map = {
+    "shipment": "kafka",
+    "order": "kafka",
+    "customer": "json",
+    "item": "parquet",
+}
+
+gen = McMillanDataGen(
+    target_folder_uri="./output",  # For file outputs
+    kafka_connection_string=connection_string,  # For Kafka outputs
+    output_type_map=output_type_map,
+    concurrenct_threads=2,
+    max_events_per_second=100
+)
+
+gen.start()
+```
+
+Each table writes to a Kafka topic named after the table (e.g., `shipment` → topic `shipment`). Messages contain batches of records in JSON format with metadata wrapper.
+
+**Important Notes:**
+- **EventHub Compatibility**: The Kafka writer auto-detects the API version for proper EventHub compatibility. This prevents message corruption when reading from EventHub.
+- **Single Topic**: When using EventHub, all messages are sent to the `EntityPath` topic from the connection string. The table name is preserved in the message metadata (`recordType` field).
+- **Message Size Limits**: Large batches are automatically split into 100-record chunks to respect EventHub's 1MB message size limit.
+- **Batch Metadata**: Each message includes `batchIndex`, `batchSize`, and `totalRecords` fields for reassembly downstream.

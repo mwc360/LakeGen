@@ -24,7 +24,8 @@ dependencies = [
     "faker>=38.2.0",
     "numpy>=1.26.4",
     "pandas>=2.1.4",
-    "pyarrow>=14.0.2"
+    "pyarrow>=14.0.2",
+    "kafka-python>=2.0.2"
 ]
 
 [tool.hatch.build]
