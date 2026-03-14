@@ -160,20 +160,6 @@ class McMillanDataGen(BaseGenerator):
             skip_if_non_empty_root=True,
         )
 
-    def _safe_write(self, table_name: str, data: list, **kwargs):
-        """Write data for a single table, logging and continuing on failure."""
-        try:
-            self._write_output_data(
-                folder_uri=self.target_folder_uri,
-                table_name=table_name,
-                format=self.output_type_map.get(table_name, "json"),
-                data=data,
-                **kwargs,
-            )
-        except Exception:
-            logger.error("Failed to write '%s' (%s format)", table_name,
-                         self.output_type_map.get(table_name, "json"), exc_info=True)
-
     def _start_generator_thread(self, verbose=True):
         """Worker function to send telemetry until stop event is set."""
         total_scan_event_count = 0
@@ -278,12 +264,37 @@ class McMillanDataGen(BaseGenerator):
                     time.sleep(target_time_for_batch)
 
                 if len(item_buffer) > 0:
-                    self._safe_write("item", item_buffer)
+                    self._write_output_data(
+                        folder_uri=self.target_folder_uri,
+                        table_name="item",
+                        format=self.output_type_map.get("item", "json"),
+                        data=item_buffer,
+                    )
                 if len(customer_buffer) > 0:
-                    self._safe_write("customer", customer_buffer)
-                self._safe_write("order", order_buffer)
-                self._safe_write("shipment", shipment_buffer)
-                self._safe_write("shipment_scan_event", scan_event_buffer)
+                    self._write_output_data(
+                        folder_uri=self.target_folder_uri,
+                        table_name="customer",
+                        format=self.output_type_map.get("customer", "json"),
+                        data=customer_buffer,
+                    )
+                self._write_output_data(
+                    folder_uri=self.target_folder_uri,
+                    table_name="order",
+                    format=self.output_type_map.get("order", "json"),
+                    data=order_buffer,
+                )
+                self._write_output_data(
+                    folder_uri=self.target_folder_uri,
+                    table_name="shipment",
+                    format=self.output_type_map.get("shipment", "json"),
+                    data=shipment_buffer,
+                )
+                self._write_output_data(
+                    folder_uri=self.target_folder_uri,
+                    table_name="shipment_scan_event",
+                    format=self.output_type_map.get("shipment_scan_event", "json"),
+                    data=scan_event_buffer,
+                )
 
                 batch_order_count = len(order_buffer)
                 self._total_order_count += batch_order_count
@@ -312,7 +323,8 @@ class McMillanDataGen(BaseGenerator):
 
         except Exception:
             logger.error("[%s] Generator thread failed", threading.current_thread().name, exc_info=True)
-        finally:
+            raise
+        else:
             elapsed_time = time.time() - start_time
             eps = total_scan_event_count / elapsed_time if elapsed_time > 0 else 0
             return total_scan_event_count, eps
@@ -344,33 +356,30 @@ class McMillanDataGen(BaseGenerator):
         self._telemetry_start_time = time.time()  # Record start time
 
         def _runner():
-            try:
-                results = []
-                start_time = time.time()
+            results = []
+            start_time = time.time()
 
-                with ThreadPoolExecutor(max_workers=self.concurrenct_threads) as executor:
-                    futures = [
-                        executor.submit(self._start_generator_thread, verbose)
-                        for _ in range(self.concurrenct_threads)
-                    ]
-                    try:
-                        for future in as_completed(futures):
+            with ThreadPoolExecutor(max_workers=self.concurrenct_threads) as executor:
+                futures = [
+                    executor.submit(self._start_generator_thread, verbose)
+                    for _ in range(self.concurrenct_threads)
+                ]
+                try:
+                    for future in as_completed(futures):
+                        results.append(future.result())
+                except KeyboardInterrupt:
+                    logger.info("Background thread received interrupt. Stopping all workers...")
+                    self._telemetry_stop.set()
+                    for future in futures:
+                        try:
                             results.append(future.result())
-                    except KeyboardInterrupt:
-                        logger.info("Background thread received interrupt. Stopping all workers...")
-                        self._telemetry_stop.set()
-                        for future in futures:
-                            try:
-                                results.append(future.result())
-                            except Exception:
-                                logger.error("Thread terminated with error", exc_info=True)
+                        except Exception:
+                            logger.error("Thread terminated with error", exc_info=True)
 
-                total_events = sum(r[0] for r in results) if results else 0
-                total_elapsed = time.time() - start_time
-                total_eps = total_events / total_elapsed if total_elapsed > 0 else 0
-                logger.info("[Runner] exited: total_events=%d, eps=%.2f", total_events, total_eps)
-            except Exception:
-                logger.error("[Runner] error", exc_info=True)
+            total_events = sum(r[0] for r in results) if results else 0
+            total_elapsed = time.time() - start_time
+            total_eps = total_events / total_elapsed if total_elapsed > 0 else 0
+            logger.info("[Runner] exited: total_events=%d, eps=%.2f", total_events, total_eps)
 
         if background:
             # Run in background thread
