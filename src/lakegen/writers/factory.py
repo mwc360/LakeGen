@@ -1,8 +1,11 @@
 from typing import Dict, Optional
+import logging
 from .base import BaseWriter
 from .json_writer import JsonWriter
 from .parquet_writer import ParquetWriter
 from .kafka_writer import KafkaWriter
+
+logger = logging.getLogger(__name__)
 
 
 class OutputWriterFactory:
@@ -77,8 +80,8 @@ class OutputWriterFactory:
         for writer in self._writer_cache.values():
             try:
                 writer.close()
-            except Exception as e:
-                print(f"Error closing writer: {e}")
+            except Exception:
+                logger.error("Error closing writer", exc_info=True)
         
         self._writer_cache.clear()
     

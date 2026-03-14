@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "lakegen"
 authors = [{ name = "Miles Cole" }]
-version = "0.1.1"
+version = "0.2.1"
 description = "A Python library for generating datasets for benchmarking, demos, and exploration."
 readme = "README.md"
 requires-python = ">=3.10,<=3.13"

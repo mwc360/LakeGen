@@ -2,6 +2,7 @@ import time
 import random
 import zlib
 import socket
+import logging
 from faker import Faker
 
 from pathlib import Path
@@ -20,6 +21,8 @@ from .entity.order import Order
 from .entity.item import Item
 
 from .entity import shipment_lookups as lookups
+
+logger = logging.getLogger(__name__)
 
 # Initialize Faker
 fake = Faker()
@@ -116,7 +119,6 @@ class McMillanDataGen(BaseGenerator):
             raise ValueError(f"Error getting writer for format '{format}': {e}")
         
         # Write data using the appropriate writer
-        import time
         ts = int(time.time() * 1000)
         
         return writer.write(table_name=table_name, data=data, timestamp=ts)
@@ -158,19 +160,28 @@ class McMillanDataGen(BaseGenerator):
             skip_if_non_empty_root=True,
         )
 
+    def _safe_write(self, table_name: str, data: list, **kwargs):
+        """Write data for a single table, logging and continuing on failure."""
+        try:
+            self._write_output_data(
+                folder_uri=self.target_folder_uri,
+                table_name=table_name,
+                format=self.output_type_map.get(table_name, "json"),
+                data=data,
+                **kwargs,
+            )
+        except Exception:
+            logger.error("Failed to write '%s' (%s format)", table_name,
+                         self.output_type_map.get(table_name, "json"), exc_info=True)
+
     def _start_generator_thread(self, verbose=True):
         """Worker function to send telemetry until stop event is set."""
         total_scan_event_count = 0
         start_time = time.time()
 
         try:
-            if verbose:
-                print(
-                    f"[{threading.current_thread().name}] Starting generator thread..."
-                )
-                print(
-                    f"[{threading.current_thread().name}] Stop event is set: {self._telemetry_stop.is_set()}"
-                )
+            logger.info("[%s] Starting generator thread...", threading.current_thread().name)
+            logger.debug("[%s] Stop event is set: %s", threading.current_thread().name, self._telemetry_stop.is_set())
 
             while not self._telemetry_stop.is_set():
                 (
@@ -259,45 +270,20 @@ class McMillanDataGen(BaseGenerator):
                     if verbose:
                         elapsed_time = time.time() - start_time
                         current_eps = total_scan_event_count / elapsed_time if elapsed_time > 0 else 0
-                        print(
-                            f"[{threading.current_thread().name}] "
-                            f"Throttling: current_eps={current_eps:.2f}, target={max_thread_eps:.2f}, "
-                            f"sleeping {target_time_for_batch:.3f}s for {batch_scan_event_count} events"
+                        logger.info(
+                            "[%s] Throttling: current_eps=%.2f, target=%.2f, sleeping %.3fs for %d events",
+                            threading.current_thread().name, current_eps, max_thread_eps,
+                            target_time_for_batch, batch_scan_event_count,
                         )
                     time.sleep(target_time_for_batch)
 
                 if len(item_buffer) > 0:
-                    self._write_output_data(
-                        folder_uri=self.target_folder_uri,
-                        table_name="item",
-                        format=self.output_type_map.get("item", "json"),
-                        data=item_buffer,
-                    )
+                    self._safe_write("item", item_buffer)
                 if len(customer_buffer) > 0:
-                    self._write_output_data(
-                        folder_uri=self.target_folder_uri,
-                        table_name="customer",
-                        format=self.output_type_map.get("customer", "json"),
-                        data=customer_buffer,
-                    )
-                self._write_output_data(
-                    folder_uri=self.target_folder_uri,
-                    table_name="order",
-                    format=self.output_type_map.get("order", "json"),
-                    data=order_buffer,
-                )
-                self._write_output_data(
-                    folder_uri=self.target_folder_uri,
-                    table_name="shipment",
-                    format=self.output_type_map.get("shipment", "json"),
-                    data=shipment_buffer,
-                )
-                self._write_output_data(
-                    folder_uri=self.target_folder_uri,
-                    table_name="shipment_scan_event",
-                    format=self.output_type_map.get("shipment_scan_event", "json"),
-                    data=scan_event_buffer,
-                )
+                    self._safe_write("customer", customer_buffer)
+                self._safe_write("order", order_buffer)
+                self._safe_write("shipment", shipment_buffer)
+                self._safe_write("shipment_scan_event", scan_event_buffer)
 
                 batch_order_count = len(order_buffer)
                 self._total_order_count += batch_order_count
@@ -312,21 +298,20 @@ class McMillanDataGen(BaseGenerator):
                 eps = total_scan_event_count / elapsed_time if elapsed_time > 0 else 0
 
                 if verbose:
-                    print(
-                        f"[{threading.current_thread().name}] "
-                        f"Batch complete - Shipments: {batch_shipment_count}, Orders: {batch_order_count}, "
-                        f"Customers: {len(customer_buffer)}, Items: {len(item_buffer)}, Scan Events: {batch_scan_event_count} | "
-                        f"Total Scan Events: {total_scan_event_count}, EPS: {eps:.2f}"
+                    logger.info(
+                        "[%s] Batch complete - Shipments: %d, Orders: %d, "
+                        "Customers: %d, Items: %d, Scan Events: %d | "
+                        "Total Scan Events: %d, EPS: %.2f",
+                        threading.current_thread().name, batch_shipment_count, batch_order_count,
+                        len(customer_buffer), len(item_buffer), batch_scan_event_count,
+                        total_scan_event_count, eps,
                     )
 
                 if self.sec_delay_between_batches:
                     time.sleep(self.sec_delay_between_batches)
 
-        except Exception as e:
-            print(f"[{threading.current_thread().name}] ERROR: {e}")
-            import traceback
-
-            traceback.print_exc()
+        except Exception:
+            logger.error("[%s] Generator thread failed", threading.current_thread().name, exc_info=True)
         finally:
             elapsed_time = time.time() - start_time
             eps = total_scan_event_count / elapsed_time if elapsed_time > 0 else 0
@@ -347,7 +332,7 @@ class McMillanDataGen(BaseGenerator):
         if self._telemetry_threads and any(
             t.is_alive() for t in self._telemetry_threads
         ):
-            print("Generator already running.")
+            logger.warning("Generator already running.")
             return
 
         # write static reference data
@@ -372,59 +357,54 @@ class McMillanDataGen(BaseGenerator):
                         for future in as_completed(futures):
                             results.append(future.result())
                     except KeyboardInterrupt:
-                        print(
-                            "Background thread received interrupt. Stopping all workers..."
-                        )
+                        logger.info("Background thread received interrupt. Stopping all workers...")
                         self._telemetry_stop.set()
                         for future in futures:
                             try:
                                 results.append(future.result())
-                            except Exception as e:
-                                print(f"Thread terminated with error: {e}")
+                            except Exception:
+                                logger.error("Thread terminated with error", exc_info=True)
 
                 total_events = sum(r[0] for r in results) if results else 0
                 total_elapsed = time.time() - start_time
                 total_eps = total_events / total_elapsed if total_elapsed > 0 else 0
-                print(
-                    f"[Runner] exited: total_events={total_events}, eps={total_eps:.2f}"
-                )
-            except Exception as e:
-                print(f"[Runner] error: {e}")
+                logger.info("[Runner] exited: total_events=%d, eps=%.2f", total_events, total_eps)
+            except Exception:
+                logger.error("[Runner] error", exc_info=True)
 
         if background:
             # Run in background thread
             thread = threading.Thread(target=_runner, name="Runner", daemon=False)
             thread.start()
             self._telemetry_threads = [thread]
-            print(
-                f"Generator started in background with {self.concurrenct_threads} concurrent worker(s)."
-            )
-            print("Call gen.stop() to stop generation.")
+            logger.info("Generator started in background with %d concurrent worker(s).", self.concurrenct_threads)
+            logger.info("Call gen.stop() to stop generation.")
         else:
             # Run in foreground (blocking)
-            print(f"Generator starting with {self.concurrenct_threads} concurrent worker(s).")
-            print("Interrupt the process to stop generation.")
+            logger.info("Generator starting with %d concurrent worker(s).", self.concurrenct_threads)
+            logger.info("Interrupt the process to stop generation.")
 
             _runner()
 
     def stop(self, timeout=10):
         """Signal the background producer to stop and join all threads."""
         if not self._telemetry_threads:
-            print("Generator not running.")
+            logger.info("Generator not running.")
             return
 
-        print("Stopping generator...")
+        logger.info("Stopping generator...")
         self._telemetry_stop.set()
 
         for thread in self._telemetry_threads:
             thread.join(timeout=timeout)
             if thread.is_alive():
-                print(
-                    f"Thread {thread.name} is taking longer to stop; it will exit after the current batch."
+                logger.warning(
+                    "Thread %s is taking longer to stop; it will exit after the current batch.",
+                    thread.name,
                 )
 
         if not any(t.is_alive() for t in self._telemetry_threads):
-            print("Generator stopped.")
+            logger.info("Generator stopped.")
 
         self._telemetry_threads = []
         
@@ -444,10 +424,11 @@ class McMillanDataGen(BaseGenerator):
                 else 0
             )
             eps = self._total_scan_event_count / elapsed_time if elapsed_time > 0 else 0
-            print(
-                f"Generator running: total_events={self._total_scan_event_count}, eps={eps:.2f}, elapsed={elapsed_time:.1f}s"
+            logger.info(
+                "Generator running: total_events=%d, eps=%.2f, elapsed=%.1fs",
+                self._total_scan_event_count, eps, elapsed_time,
             )
         else:
-            print("Generator not running.")
+            logger.info("Generator not running.")
 
         return is_running

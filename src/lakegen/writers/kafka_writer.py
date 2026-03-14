@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import time
 from datetime import datetime, timezone
@@ -6,6 +7,8 @@ from typing import List, Dict, Any, Optional
 from kafka import KafkaProducer
 from kafka.errors import KafkaError
 from .base import BaseWriter
+
+logger = logging.getLogger(__name__)
 
 
 class KafkaWriter(BaseWriter):
@@ -157,7 +160,7 @@ class KafkaWriter(BaseWriter):
                 results.append(record_metadata)
                 
             except KafkaError as e:
-                print(f"Failed to send message to topic {topic}: {e}")
+                logger.error("Failed to send message to topic '%s': %s", topic, e)
                 raise
         
         return results
