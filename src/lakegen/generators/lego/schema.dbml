@@ -1,0 +1,394 @@
+// LEGO Data Generator Schema
+// This DBML file documents the schema for the LEGO manufacturing and sales data model
+// Generated: May 2026
+
+Project LegoDataGen {
+  database_type: 'JSON/Parquet Data Lake'
+  Note: 'Schema for LEGO manufacturing, sales, and inventory data generator using real Rebrickable catalog data'
+}
+
+// ===== TRANSACTIONAL TABLES =====
+
+Table customer {
+  CustomerId varchar [pk, note: 'UUID - Primary identifier']
+  Name varchar [not null, note: 'Full name (Faker-generated)']
+  Email varchar [not null]
+  Country varchar [not null, note: 'Country code, weighted toward US/UK/DE/DK/JP']
+  LoyaltyTier varchar [not null, note: 'Bronze, Silver, Gold, VIP']
+  MemberSince date [note: 'Registration date']
+
+  Indexes {
+    CustomerId [pk]
+    Country
+    LoyaltyTier
+  }
+
+  Note: 'Synthetic customers generated with seed-based deduplication'
+}
+
+Table web_order {
+  OrderId varchar [pk, note: 'UUID - Primary identifier']
+  OrderNumber varchar [unique, not null, note: 'Format: WO + numeric']
+  OrderDate date [not null]
+  CustomerId varchar [not null]
+  ShippingCountry varchar [not null]
+  Source varchar [not null, note: 'Web, Mobile, InStore']
+  OrderTotal decimal(10,2) [note: 'Sum of line extended prices']
+
+  Indexes {
+    OrderId [pk]
+    OrderNumber [unique]
+    CustomerId
+    OrderDate
+  }
+
+  Note: 'Online orders for LEGO sets and parts'
+}
+
+Table web_order_line {
+  OrderId varchar [not null, note: 'FK to web_order']
+  LineNumber integer [not null]
+  SetNum varchar [note: 'FK to sets (nullable - either set or part per line)']
+  PartNum varchar [note: 'FK to parts (nullable)']
+  ItemName varchar [not null, note: 'Name from catalog']
+  Quantity integer [not null, note: '1-5 for sets, 1-50 for parts']
+  UnitPrice decimal(10,2) [not null]
+  ExtendedPrice decimal(10,2) [not null, note: 'Quantity x UnitPrice']
+
+  Indexes {
+    (OrderId, LineNumber) [pk]
+    SetNum
+    PartNum
+  }
+
+  Note: 'About 70% of lines are sets, 30% individual parts'
+}
+
+Table production_order {
+  ProductionOrderId varchar [pk, note: 'UUID - Primary identifier']
+  OrderNumber varchar [not null, note: 'Format: PO-YYYYMMDD-NNNN']
+  PartNum varchar [not null, note: 'FK to parts']
+  ColorId integer [not null, note: 'FK to colors']
+  MoldId varchar [not null, note: 'FK to mold']
+  MachineId varchar [not null, note: 'FK to production_line.LineId']
+  TargetQuantity integer [not null, note: '5000-100000 (lognormal distribution)']
+  GoodQuantity integer [note: 'Actually produced (95-100% yield)']
+  ScrapQuantity integer [note: 'Failed QC']
+  Status varchar [not null, note: 'scheduled, in_progress, completed, cancelled']
+  ScheduledStart timestamp [not null]
+  ActualStart timestamp [note: 'Null if status=scheduled']
+  ActualEnd timestamp [note: 'Null if not completed']
+  ShiftId varchar [not null, note: 'A, B, or C (8-hour shifts)']
+
+  Indexes {
+    ProductionOrderId [pk]
+    PartNum
+    MoldId
+    MachineId
+    Status
+    ScheduledStart
+  }
+
+  Note: 'Manufacturing work orders - enables CDC pattern (status lifecycle tracking)'
+}
+
+Table manufacturing_event {
+  EventId varchar [pk, note: 'UUID - Primary identifier']
+  Timestamp timestamp [not null]
+  MachineId varchar [not null, note: 'Format: INJ-001 through INJ-020']
+  PartNum varchar [not null, note: 'FK to parts']
+  ColorId integer [not null, note: 'FK to colors']
+  MoldTemp decimal(5,1) [not null, note: 'Degrees C (normal: mean=230, std=5)']
+  InjectionPressure decimal(6,1) [not null, note: 'Bar (normal: mean=800, std=50)']
+  CycleTimeMs integer [not null, note: 'Milliseconds (normal: mean=12000, std=2000)']
+  DefectDetected boolean [not null, note: '3% chance true']
+  DefectType varchar [note: 'Null if no defect. Values: flash, short_shot, sink_mark, warp, burn_mark, color_streak']
+  BatchId varchar [not null, note: 'Format: B-YYYYMMDD-NNN']
+
+  Indexes {
+    EventId [pk]
+    MachineId
+    PartNum
+    Timestamp
+    DefectDetected
+  }
+
+  Note: 'Injection molding telemetry - high-frequency IoT-style events'
+}
+
+Table inventory_transaction {
+  TransactionId varchar [pk, note: 'UUID - Primary identifier']
+  Timestamp timestamp [not null]
+  PartNum varchar [not null, note: 'FK to parts']
+  ColorId integer [not null, note: 'FK to colors']
+  LineId varchar [not null, note: 'FK to production_line']
+  TransactionType varchar [not null, note: 'PRODUCTION_RECEIPT, ORDER_PICK, SCRAP, TRANSFER_IN, TRANSFER_OUT, ADJUSTMENT']
+  Quantity integer [not null, note: 'Positive=in, Negative=out']
+  ReferenceId varchar [note: 'FK to production_order or web_order']
+  ReferenceType varchar [note: 'production_order, web_order, manual']
+
+  Indexes {
+    TransactionId [pk]
+    PartNum
+    LineId
+    TransactionType
+    Timestamp
+    ReferenceId
+  }
+
+  Note: 'Event-sourced inventory ledger - derive current stock by replaying transactions'
+}
+
+Table quality_inspection {
+  InspectionId varchar [pk, note: 'UUID - Primary identifier']
+  ProductionOrderId varchar [not null, note: 'FK to production_order']
+  Timestamp timestamp [not null]
+  InspectorId varchar [not null, note: 'QC-001 through QC-010']
+  SampleSize integer [not null, note: '50-200 units']
+  PassCount integer [not null]
+  FailCount integer [not null]
+  ClutchPowerScore decimal(5,3) [not null, note: 'Grip strength in Newtons (normal: mean=3.2, std=0.3)']
+  DimensionalAccuracy decimal(6,4) [not null, note: 'mm deviation (normal: mean=0.0, std=0.02)']
+  ColorConsistency decimal(5,3) [not null, note: 'Delta-E score (lognormal, lower=better)']
+  Result varchar [not null, note: 'PASS, FAIL, CONDITIONAL']
+  Notes varchar [note: 'Nullable - inspector observations']
+
+  Indexes {
+    InspectionId [pk]
+    ProductionOrderId
+    Result
+    InspectorId
+    Timestamp
+  }
+
+  Note: 'Post-production QC - enables anomaly detection and yield analysis'
+}
+
+Table product_return {
+  ReturnId varchar [pk, note: 'UUID - Primary identifier']
+  OrderId varchar [not null, note: 'FK to web_order']
+  CustomerId varchar [not null, note: 'FK to customer']
+  ReturnDate date [not null, note: '1-30 days after order']
+  Reason varchar [not null, note: 'missing_parts, damaged, wrong_item, changed_mind, defective']
+  SetNum varchar [note: 'FK to sets (nullable)']
+  PartNum varchar [note: 'FK to parts (nullable)']
+  Quantity integer [not null]
+  RefundAmount decimal(10,2) [not null, note: '85% for changed_mind, 100% for defects']
+  Status varchar [not null, note: 'initiated, received, inspected, refunded, rejected']
+
+  Indexes {
+    ReturnId [pk]
+    OrderId
+    CustomerId
+    Reason
+    Status
+  }
+
+  Note: 'About 3% of orders generate returns - enables order reconciliation exercises'
+}
+
+Table set_price_history {
+  SetNum varchar [not null, note: 'FK to sets']
+  Price decimal(10,2) [not null]
+  Currency varchar [not null, note: 'USD, EUR, GBP, DKK']
+  EffectiveFrom date [not null]
+  EffectiveTo date [note: 'Null = current price']
+  ChangeReason varchar [not null, note: 'new_release, price_increase, promotion, retirement_sale']
+
+  Indexes {
+    (SetNum, Currency, EffectiveFrom) [pk]
+    EffectiveTo
+    ChangeReason
+  }
+
+  Note: 'SCD Type 2 price history - enables temporal joins with date ranges'
+}
+
+// ===== REFERENCE TABLES (Real Rebrickable Data) =====
+
+Table colors {
+  id integer [pk]
+  name varchar [not null]
+  rgb varchar [note: 'Hex color code']
+  is_trans boolean [note: 'Is transparent']
+  num_parts integer
+  num_sets integer
+  y1 integer [note: 'First year seen']
+  y2 integer [note: 'Last year seen']
+
+  Note: '275 real LEGO colors from Rebrickable'
+}
+
+Table parts {
+  part_num varchar [pk]
+  name varchar [not null]
+  part_cat_id integer [note: 'FK to part_categories']
+  part_material varchar [note: 'Plastic, Rubber, Metal, etc.']
+
+  Indexes {
+    part_num [pk]
+    part_cat_id
+  }
+
+  Note: '62,271 real LEGO parts from Rebrickable'
+}
+
+Table sets {
+  set_num varchar [pk, note: 'Format: NNNNN-N']
+  name varchar [not null]
+  year integer [not null]
+  theme_id integer [note: 'FK to themes']
+  num_parts integer
+  img_url varchar
+
+  Indexes {
+    set_num [pk]
+    theme_id
+    year
+  }
+
+  Note: '26,712 real LEGO sets from Rebrickable'
+}
+
+Table themes {
+  id integer [pk]
+  name varchar [not null]
+  parent_id integer [note: 'FK to themes (self-referencing hierarchy)']
+
+  Note: '494 themes in a parent-child hierarchy'
+}
+
+Table part_categories {
+  id integer [pk]
+  name varchar [not null]
+
+  Note: '76 part categories (Bricks, Plates, Tiles, Technic, etc.)'
+}
+
+Table inventories {
+  id integer [pk]
+  version integer [not null]
+  set_num varchar [not null, note: 'FK to sets']
+
+  Indexes {
+    set_num
+  }
+
+  Note: '45,323 inventory records (a set can have multiple inventory versions)'
+}
+
+Table inventory_parts {
+  inventory_id integer [not null, note: 'FK to inventories']
+  part_num varchar [not null, note: 'FK to parts']
+  color_id integer [not null, note: 'FK to colors']
+  quantity integer [not null]
+  is_spare boolean
+  img_url varchar
+
+  Indexes {
+    (inventory_id, part_num, color_id) [pk]
+    part_num
+    color_id
+  }
+
+  Note: '1,495,054 part-color-quantity records linking parts to set inventories'
+}
+
+Table inventory_sets {
+  inventory_id integer [not null, note: 'FK to inventories']
+  set_num varchar [not null, note: 'FK to sets']
+  quantity integer [not null]
+
+  Indexes {
+    (inventory_id, set_num) [pk]
+  }
+
+  Note: '4,982 set-within-set records (e.g., bundle packs)'
+}
+
+// ===== MANUFACTURING REFERENCE =====
+
+Table production_line {
+  LineId varchar [pk, note: 'Format: LINE-PLANT-NN']
+  Plant varchar [not null, note: 'Billund, Monterrey, Jiaxing, Nyiregyhaza']
+  CellType varchar [not null, note: 'injection_molding, decoration, assembly, packaging']
+  Capacity integer [not null, note: 'Max parts per hour']
+  InstalledYear integer [not null]
+  LastMaintenance date [not null]
+
+  Indexes {
+    LineId [pk]
+    Plant
+    CellType
+  }
+
+  Note: '36 production lines across 4 LEGO plants worldwide'
+}
+
+Table mold {
+  MoldId varchar [pk, note: 'Format: MLD-NNNNN']
+  PartNum varchar [note: 'FK to parts - which part this mold produces']
+  CavityCount integer [not null, note: '1, 2, 4, 8, or 16 parts per shot']
+  Material varchar [not null, note: 'P20 Steel, H13 Steel, S136 Stainless, Beryllium Copper']
+  MaxShots integer [not null, note: 'Lifetime before replacement (500k-2M)']
+  CurrentShots integer [not null, note: 'Shots fired so far']
+  Status varchar [not null, note: 'active, maintenance, retired, conditioning']
+  CommissionDate date [not null]
+  LastResurfaced date [note: 'Nullable - last polishing/repair']
+  AssignedLineId varchar [note: 'FK to production_line (null if in storage)']
+
+  Indexes {
+    MoldId [pk]
+    PartNum
+    Status
+    AssignedLineId
+  }
+
+  Note: '200 injection molds with lifecycle tracking - slowly changing reference'
+}
+
+// ===== RELATIONSHIPS =====
+
+// Customer relationships
+Ref: customer.CustomerId < web_order.CustomerId
+Ref: customer.CustomerId < product_return.CustomerId
+
+// Order relationships
+Ref: web_order.OrderId < web_order_line.OrderId
+Ref: web_order.OrderId < product_return.OrderId
+
+// Parts catalog relationships
+Ref: parts.part_num < web_order_line.PartNum
+Ref: parts.part_num < production_order.PartNum
+Ref: parts.part_num < manufacturing_event.PartNum
+Ref: parts.part_num < inventory_transaction.PartNum
+Ref: parts.part_num < mold.PartNum
+Ref: part_categories.id < parts.part_cat_id
+
+// Sets relationships
+Ref: sets.set_num < web_order_line.SetNum
+Ref: sets.set_num < set_price_history.SetNum
+Ref: sets.set_num < inventories.set_num
+Ref: themes.id < sets.theme_id
+
+// Colors relationships
+Ref: colors.id < production_order.ColorId
+Ref: colors.id < manufacturing_event.ColorId
+Ref: colors.id < inventory_transaction.ColorId
+Ref: colors.id < inventory_parts.color_id
+
+// Inventory relationships
+Ref: inventories.id < inventory_parts.inventory_id
+Ref: inventories.id < inventory_sets.inventory_id
+Ref: parts.part_num < inventory_parts.part_num
+Ref: sets.set_num < inventory_sets.set_num
+
+// Production relationships
+Ref: production_line.LineId < production_order.MachineId
+Ref: production_line.LineId < inventory_transaction.LineId
+Ref: production_line.LineId < mold.AssignedLineId
+Ref: mold.MoldId < production_order.MoldId
+Ref: production_order.ProductionOrderId < quality_inspection.ProductionOrderId
+
+// Theme hierarchy (self-referencing)
+Ref: themes.id < themes.parent_id
