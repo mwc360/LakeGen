@@ -5,10 +5,10 @@ build-backend = "hatchling.build"
 [project]
 name = "lakegen"
 authors = [{ name = "Miles Cole" }]
-version = "0.3.0"
+version = "0.3.10"
 description = "A Python library for generating datasets for benchmarking, demos, and exploration."
 readme = "README.md"
-requires-python = ">=3.10,<=3.13"
+requires-python = ">=3.10,<3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 urls.Repository = "https://github.com/mwc360/LakeGen.git"

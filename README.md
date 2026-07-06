@@ -48,7 +48,7 @@ _Notes:_
 - The ClickBench dataset (only 1 size) should download with partitioned files in ~ 1 minute and ~ 6 minutes as a single file.
 
 #### McMillan Industrial Group - Kafka/EventHub Support
-The McMillan Industrial Group generator now supports writing data to Kafka/EventHub endpoints in addition to JSON and Parquet files. Configure output types per table using the `output_type_map` parameter.
+The McMillan Industrial Group generator supports writing data to Kafka/EventHub endpoints in addition to JSON and Parquet files. Configure output types per table using the `output_type_map` parameter.
 
 ```python
 from lakegen.generators.mcmillan_industrial_group import McMillanDataGen
@@ -70,6 +70,26 @@ gen = McMillanDataGen(
     output_type_map=output_type_map,
     concurrenct_threads=2,
     max_events_per_second=100
+)
+
+gen.start()
+```
+
+#### Lego Data Gen - Kafka/EventHub Support
+The Lego data generator supports writing data to Kafka/EventHub endpoints in addition to JSON and Parquet files. Configure output types per table using the `output_type_map` parameter.
+
+This generator uses static dimensional data from [rebrickable.com](https://rebrickable.com/downloads/) and adds synthetic manufacturing, supply chain, and e-commerce transactions.
+
+> This is data generator is _unofficial_ and is not afficiliate with or endorsed by the LEGO.
+
+```python
+from lakegen.generators.lego import LegoDataGen
+
+gen = LegoDataGen(
+    target_folder_uri="./output",  # For file outputs
+    concurrenct_threads=2,
+    max_events_per_second=100,
+    buffer_write_by_seconds=1
 )
 
 gen.start()

@@ -95,7 +95,7 @@ Table production_order {
 Table manufacturing_event {
   EventId varchar [pk, note: 'UUID - Primary identifier']
   Timestamp timestamp [not null]
-  MachineId varchar [not null, note: 'Format: INJ-001 through INJ-020']
+  MachineId varchar [not null, note: 'FK to production_line.LineId (injection_molding lines)']
   PartNum varchar [not null, note: 'FK to parts']
   ColorId integer [not null, note: 'FK to colors']
   MoldTemp decimal(5,1) [not null, note: 'Degrees C (normal: mean=230, std=5)']
@@ -322,7 +322,7 @@ Table production_line {
     CellType
   }
 
-  Note: '36 production lines across 4 LEGO plants worldwide'
+  Note: '118 production lines across 4 LEGO plants worldwide (90 injection molding)'
 }
 
 Table mold {
@@ -385,6 +385,7 @@ Ref: sets.set_num < inventory_sets.set_num
 
 // Production relationships
 Ref: production_line.LineId < production_order.MachineId
+Ref: production_line.LineId < manufacturing_event.MachineId
 Ref: production_line.LineId < inventory_transaction.LineId
 Ref: production_line.LineId < mold.AssignedLineId
 Ref: mold.MoldId < production_order.MoldId

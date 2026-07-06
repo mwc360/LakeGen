@@ -152,6 +152,7 @@ class WebOrder:
             else:
                 continue
 
+            line["OrderId"] = order_id
             lines.append(line)
 
         order_total = round(sum(line["ExtendedPrice"] for line in lines), 2)

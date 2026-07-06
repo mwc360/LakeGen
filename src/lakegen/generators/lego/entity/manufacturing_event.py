@@ -68,11 +68,19 @@ def _shift_timestamp(base_date: datetime) -> datetime:
 
 
 class ManufacturingEvent:
-    def __init__(self):
-        self._machine_weights = _zipf_machine_weights(len(MACHINE_IDS))
+    def __init__(self, production_lines: list = None):
+        if production_lines:
+            # Use real production line IDs (injection_molding lines only)
+            self._machine_ids = [
+                l["LineId"] for l in production_lines
+                if l.get("CellType") == "injection_molding"
+            ] or [l["LineId"] for l in production_lines]
+        else:
+            self._machine_ids = MACHINE_IDS
+        self._machine_weights = _zipf_machine_weights(len(self._machine_ids))
 
     def _pick_machine(self) -> str:
-        return random.choices(MACHINE_IDS, weights=self._machine_weights, k=1)[0]
+        return random.choices(self._machine_ids, weights=self._machine_weights, k=1)[0]
 
     def _build_event(
         self,
@@ -148,9 +156,9 @@ class ManufacturingEvent:
         color_id = int(production_order["ColorId"])
         machine_id = production_order.get("MachineId", production_order.get("LineId", self._pick_machine()))
 
-        quantity = production_order.get("Quantity", 5000)
+        quantity = production_order.get("TargetQuantity", production_order.get("Quantity", 5000))
         if count is None:
-            count = max(5, min(200, quantity // 500))
+            count = max(10, min(200, quantity // 500))
 
         # Parse time window
         actual_start = production_order.get("ActualStart")

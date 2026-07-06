@@ -293,14 +293,36 @@ class LegoDataGen(BaseGenerator):
 
                 customer_instance = Customer()
                 web_order_instance = WebOrder()
-                manufacturing_event_instance = ManufacturingEvent()
+                manufacturing_event_instance = ManufacturingEvent(production_lines=self._production_lines)
                 production_order_instance = ProductionOrder()
                 inventory_txn_instance = InventoryTransaction()
                 quality_inspection_instance = QualityInspection()
                 product_return_instance = ProductReturn()
 
-                # --- PRODUCTION ORDERS (2-5 per batch) ---
-                for _ in range(random.randint(2, 5)):
+                # --- BATCH SIZE DERIVATION ---
+                # Derive counts from max_eps so one knob controls volume.
+                # Target: fill ~1 buffer interval worth of events per batch.
+                # Ratio: ~55% mfg events, ~20% inventory txn, ~20% order lines, ~5% orders+misc
+                # Each order yields ~4 order lines + ~4 picks, so 1 order ≈ 9 records.
+                # Each PO yields ~(qty//20) mfg events + 1-2 inv txns + 1 QC ≈ many records.
+                if self.max_events_per_second is not None:
+                    flush_secs = max(self.buffer_write_by_seconds, 0.5)
+                    thread_eps = self.max_events_per_second / max(1, self.concurrenct_threads)
+                    target_batch = int(thread_eps * flush_secs)
+                    # Orders produce ~9 child records each (lines + picks)
+                    num_orders = max(10, int(target_batch * 0.20 / 9))
+                    # POs produce linked mfg events — keep count low, they're expensive to generate
+                    num_po = max(5, int(target_batch * 0.01))
+                    # Noise mfg events are cheap (no PO lookup) — use as volume driver
+                    noise_count = max(10, int(target_batch * 0.40))
+                else:
+                    # Fallback defaults when no rate limit
+                    num_orders = random.randint(200, 500)
+                    num_po = random.randint(200, 500)
+                    noise_count = random.randint(1000, 3000)
+
+                # --- PRODUCTION ORDERS ---
+                for _ in range(num_po):
                     po = production_order_instance._generate_production_order(
                         self._parts_catalog, self._colors_catalog, self._molds, self._production_lines
                     )
@@ -319,8 +341,8 @@ class LegoDataGen(BaseGenerator):
                         inspection = quality_inspection_instance._generate_inspection(po)
                         quality_inspection_buffer.append(inspection)
 
-                # --- WEB ORDERS (5-30 per batch) ---
-                for _ in range(random.randint(5, 30)):
+                # --- WEB ORDERS ---
+                for _ in range(num_orders):
                     customer_seed = pick_customer_seed(max_customers)
                     customer = customer_instance._generate_customer(seed=customer_seed)
 
@@ -367,7 +389,6 @@ class LegoDataGen(BaseGenerator):
                         manufacturing_event_buffer.extend(linked_events)
 
                 # Background noise: standalone events from other machines
-                noise_count = random.randint(5, 20)
                 noise_events = manufacturing_event_instance._generate_events(
                     self._parts_catalog, self._colors_catalog, count=noise_count
                 )
@@ -380,20 +401,27 @@ class LegoDataGen(BaseGenerator):
                     production_order_buffer = self._dq_injector.inject(production_order_buffer)
 
                 # --- THROTTLING ---
+                # Rate-limit based on cumulative throughput over the entire run,
+                # not per-batch sleep (which breaks with large batches).
                 if self.max_events_per_second is not None and total_manufacturing_event_count > 0:
                     max_thread_eps = self.max_events_per_second / max(1, self.concurrenct_threads)
-                    batch_event_count = len(manufacturing_event_buffer)
-                    target_time_for_batch = batch_event_count / max_thread_eps
+                    elapsed_time = time.time() - start_time
+                    current_eps = total_manufacturing_event_count / max(elapsed_time, 0.001)
 
-                    if verbose:
-                        elapsed_time = time.time() - start_time
-                        current_eps = total_manufacturing_event_count / elapsed_time if elapsed_time > 0 else 0
-                        logger.info(
-                            "[%s] Throttling: current_eps=%.2f, target=%.2f, sleeping %.3fs for %d events",
-                            threading.current_thread().name, current_eps, max_thread_eps,
-                            target_time_for_batch, batch_event_count,
-                        )
-                    time.sleep(target_time_for_batch)
+                    if current_eps > max_thread_eps:
+                        # We're ahead of target — sleep just enough to bring rate down
+                        target_elapsed = total_manufacturing_event_count / max_thread_eps
+                        sleep_time = target_elapsed - elapsed_time
+                        if sleep_time > 0:
+                            # Cap sleep at 10 seconds to keep flushes responsive
+                            sleep_time = min(sleep_time, 10.0)
+                            if verbose:
+                                logger.info(
+                                    "[%s] Throttling: current_eps=%.0f, target=%.0f, sleeping %.2fs",
+                                    threading.current_thread().name, current_eps, max_thread_eps,
+                                    sleep_time,
+                                )
+                            time.sleep(sleep_time)
 
                 # --- WRITE / ACCUMULATE BUFFERS ---
                 # For kafka outputs, write immediately. For file outputs, respect buffer_write_by_seconds.
