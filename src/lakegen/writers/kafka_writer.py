@@ -45,10 +45,7 @@ class KafkaWriter(BaseWriter):
             retries=3,
             max_in_flight_requests_per_connection=5,
             request_timeout_ms=30000,
-            max_request_size=5242880,  # 5MB max message size
-            buffer_memory=33554432,  # 32MB buffer
-            # api_version removed - let it auto-detect for EventHub compatibility
-            api_version_auto_timeout_ms=30000  # Increase timeout for API version detection
+            max_request_size=5242880  # 5MB max message size
         )
     
     def _parse_connection_string(self, connection_string: str) -> Dict[str, str]:
