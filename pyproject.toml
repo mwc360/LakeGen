@@ -28,6 +28,14 @@ dependencies = [
     "kafka-python>=2.0.2"
 ]
 
+[project.optional-dependencies]
+tpcds = [
+    "tpcgen-cli>=4.0.0",
+]
+tpch = [
+    "tpcgen-cli>=4.0.0",
+]
+
 [tool.hatch.build]
 # Include every file under src/fabric_jumpstart (not just .py) in the wheel
 include = ["src/lakegen/**/*"]
@@ -40,13 +48,6 @@ allow-direct-references = true
 
 
 [dependency-groups]
-tpcds = [
-    "duckdb==1.4.1",
-    "pyarrow>=15.0.0"
-]
-tpch = [
-    "tpchgen-cli>=2.0.1"
-]
 dev = [
     {include-group = "lint"},
     {include-group = "test"},

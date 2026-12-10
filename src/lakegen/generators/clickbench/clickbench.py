@@ -30,14 +30,21 @@ class ClickBench:
         have little impact on performance for most systems.
         """
 
+        import os
+        os.makedirs(self.target_mount_folder_path, exist_ok=True)
+
         if self.partitioned_files:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor() as executor:
-                executor.map(self.__download_parquet, range(100))
+                failed = [f for f in executor.map(self.__download_parquet, range(100)) if f]
         else:
-            self.__download_parquet(None)
+            failed = [f for f in [self.__download_parquet(None)] if f]
 
-    def __download_parquet(self, file_index: Optional[int] = None):
+        if failed:
+            raise RuntimeError(f"Failed to download {len(failed)} ClickBench file(s): {', '.join(failed)}")
+
+    def __download_parquet(self, file_index: Optional[int] = None) -> Optional[str]:
+        """Download one file. Returns the file name on failure, otherwise None."""
         file_name = f"hits_{file_index}.parquet" if file_index is not None else "hits.parquet"
         source_folder = 'athena_partitioned' if file_index is not None else 'athena'
 
@@ -54,3 +61,5 @@ class ClickBench:
             print(f"Downloaded {file_name}")
         except Exception as e:
             print(f"Failed to download {file_name}: {e}")
+            return file_name
+        return None
